@@ -29,6 +29,10 @@ output/datasets/*.npy
 # Trained models of the analyses
 analysis/**/*.pt
 
+# Raw runs of the sweeps (per-epoch logs); summary.json and figures stay tracked
+analysis/gradient_clipping/results/*/max_norm_*/
+analysis/spectral_truncation/wave2d_sweep/layer_*/
+
 # HPC job files
 hpc/**/*.job
 *.job.*

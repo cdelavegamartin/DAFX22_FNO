@@ -16,7 +16,7 @@ Usage:
   uv run python analysis/spectral_truncation/wave2d_sweep.py --merge
 Each run writes run.json and models.pt (state dicts and normalisation multipliers) to
 wave2d_sweep/layer_<layer>/seed_<seed>; --merge reads every run and writes
-wave2d_sweep/summary.json, validation.png, validation_per_step.png and training.png.
+wave2d_sweep/summary.json (validation MSE per seed, also per step), validation.png, validation_per_step.png and training.png.
 """
 
 import argparse
@@ -141,6 +141,10 @@ def merge(results_dir):
                         "geometric_mean": float(np.exp(np.mean(np.log(values)))),
                         "min": min(values),
                         "max": max(values),
+                        # Per seed, so the extrapolation results survive without the raw runs
+                        "val_mse_per_step": [
+                            r["validation"][n]["val_mse_per_step"] for r in runs[layer]
+                        ],
                     }
                     for n, values in by_model.items()
                 },

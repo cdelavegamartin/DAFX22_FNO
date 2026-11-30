@@ -27,7 +27,8 @@ uv run python analysis/gradient_clipping/clip_test_1d.py --system string --condi
 uv run python analysis/gradient_clipping/clip_test_1d.py --merge
 ```
 
-Each run writes `results/<system>/max_norm_<m>/seed_<s>/<condition>.json` (configuration, validation MSE per model and per step, training logs) and `<condition>-models.pt` (state dicts and normalisation multipliers, not tracked by git).
+Each run writes `results/<system>/max_norm_<m>/seed_<s>/<condition>.json` (configuration, validation MSE per model and per step, training logs) and `<condition>-models.pt` (state dicts and normalisation multipliers).
+git does not track these per-run files; it tracks the output of `--merge`.
 `--merge` reads every run and writes:
 
 - `results/summary.json`: validation MSE per seed, geometric mean, min and max, per system, max norm, condition and model.
@@ -53,12 +54,10 @@ Arguments after the script name go to `clip_test_1d.py`, e.g. a one-epoch check:
 A check MUST use `--out-dir`, or `--merge` mixes it with the real runs.
 Account, partition, runtime and resources are in the `#SBATCH` lines.
 
-## Results (seed 0, max norm 1)
+## Results
 
-Joint clipping is not dominated by the model with the lowest loss but by FRNN, whose gradient norm (median about 31–37) is about 90% of the joint norm squared on both systems, under both conditions.
-Separate clipping improves REF (validation MSE 0.646 to 0.493 on the string, 0.982 to 0.570 on the nonlinear string), but REF stays about 10x worse than FGRU and FRNN.
-On the nonlinear string, separate clipping improves FGRU 3.4x (2.95e-2 to 8.67e-3).
-The sweep over seeds and max norms tests whether these differences hold.
+The sweep is complete (seeds 0–2, max norm 1, 10, 100 and inf); see `../results.md`.
+In brief, joint clipping does not explain the poor results of REF, which stays 12x to 370x worse than FGRU in all conditions.
 
 ## Expected signature
 

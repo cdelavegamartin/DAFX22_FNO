@@ -1,0 +1,44 @@
+{
+  "system": "wave2d",
+  "shape": [
+    1024,
+    67,
+    40,
+    38,
+    3
+  ],
+  "channels": [
+    "pressure",
+    "velocity_x",
+    "velocity_y"
+  ],
+  "seed": 0,
+  "val_split": 0.1,
+  "settings": {
+    "solver": {
+      "dur": 0.0013958333333333333,
+      "Fs": 48000,
+      "lx": 1,
+      "ly": 0.95,
+      "spatial_delta": 0.025,
+      "modes": 25
+    },
+    "channels": [
+      "pressure",
+      "velocity_x",
+      "velocity_y"
+    ]
+  },
+  "training_split": {
+    "mean": [
+      -0.47499674558639526,
+      -0.009815365076065063,
+      -0.01470761839300394
+    ],
+    "std": [
+      953429.3125,
+      1578.4315185546875,
+      1639.2740478515625
+    ]
+  }
+}

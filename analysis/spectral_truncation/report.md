@@ -196,8 +196,10 @@ These numbers come from one seed, a small dataset and 300 epochs; they show the 
 `--layer original` keeps `FourierConv2d`; `--layer full` replaces it in FGRU and FRNN by `FourierConv2dFullSpectrum`, with the same initial weights for kx >= 0.
 REF has no `FourierConv2d`, so it starts from the same weights under both layers; joint clipping still couples its training to the other two models.
 The models train on the first 33 output steps of a 66-step dataset, and validation reports the MSE over 33 steps (the paper's metric) and per step over 66.
-Each run saves its state dicts and normalisation multipliers (`models.pt`, not tracked by git), so the paper's example figures can be redrawn without retraining.
-`wave2d_sweep.sbatch` runs {original, full} x seeds 0–2; results are pending.
+Each run saves `run.json` and its state dicts and normalisation multipliers (`models.pt`), so the paper's example figures can be redrawn without retraining.
+git does not track these per-run files; it tracks the output of `--merge`.
+`wave2d_sweep.sbatch` runs {original, full} x seeds 0–2.
+The full-scale results confirm the reduced-scale retraining: with the full-spectrum layer, FRNN (3.1e-4) is about 9x better than REF (2.7e-3), and with the original layer REF is about 70x better than FGRU and FRNN; see `../results.md`.
 
 ## Implications
 
@@ -207,7 +209,7 @@ Each run saves its state dicts and normalisation multipliers (`models.pt`, not t
   Only the pointwise paths (the `w` 1x1 convolutions in FRNN, the gating and $(1-z)h$ term in FGRU) carry the dropped quadrants, and they cannot propagate them spatially.
   The dropped content must come back through the nonlinearities, if at all.
 - The reduced-scale retraining supports the issue's hypothesis that the truncation explains the reversal of Parker et al.: with the full spectrum, FRNN beats REF on the 2D wave equation, as the 1D models do on the string.
-  A full-scale rerun (all data, 5000 epochs, several seeds) SHOULD confirm this before the thesis states it as a result.
+  The full-scale rerun (all data, 5000 epochs, 3 seeds) confirms this; see `../results.md`.
 - The fa2023 code has the identical `FourierConv2d` (`platefno/nn/layers.py`) on the same 40 x 38 grid and width 8, so the single-layer results above apply unchanged.
   Its simply supported boundary makes $\sin(m\pi x/L_x)\sin(n\pi y/L_y)$ the exact eigenmodes, which the FGRU/FRNN spectral path halves.
   The FGRU/FRNN results of the thesis chapter `ch:results-fno-membrane` therefore come from the truncated layer, and a plan to retrain them with the fix exists in fa2023 (`.agents-plan/full-spectrum-fourierconv2d.md`, untracked).

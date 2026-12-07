@@ -73,7 +73,7 @@ def plot_training(rows, path, title):
                 ax.set_yscale("log")
             ax.grid(True, color="#d8d7d2", lw=0.5)
             ax.spines[["top", "right"]].set_visible(False)
-        row_axes[0].set_ylabel(f"{label}  (n = {len(logs)} seeds)", fontweight="bold")
+        row_axes[0].set_ylabel(f"{label}\n(n = {len(logs)} seeds)", fontweight="bold")
     for ax, (_, column_title, _) in zip(axes[0], PANELS):
         ax.set_title(column_title, fontsize=10)
     for ax in axes[-1]:

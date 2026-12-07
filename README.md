@@ -40,3 +40,7 @@ The original scripts did not seed numpy, so their exact datasets cannot be regen
 ## Gradient clipping analysis
 
 `analysis/gradient_clipping/` compares joint and separate gradient clipping on the 1D strings, over seeds and clipping thresholds; see `analysis/gradient_clipping/README.md`.
+
+## Results
+
+`analysis/results.md` combines the results of the 2D wave sweep and the 1D clipping sweep.

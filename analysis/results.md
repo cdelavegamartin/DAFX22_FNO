@@ -1,0 +1,146 @@
+# Results of the reproduction sweeps (November 2026)
+
+This document combines the results of two sweeps that test the conclusions of Parker et al. (2022):
+
+- The 2D wave sweep (issue #2): FGRU, FRNN and REF with the original `FourierConv2d` and with `FourierConv2dFullSpectrum`, 3 seeds.
+- The 1D clipping sweep: joint and separate gradient clipping at 4 clipping thresholds on the linear and the tension-modulated string, 3 seeds.
+
+All values are validation MSE on normalised data.
+The tables give the geometric mean over seeds 0–2 and, in brackets, the minimum and the maximum.
+
+## Summary
+
+- On the 2D wave equation, the truncated spectrum of `FourierConv2d` explains the ranking of the paper.
+  With the original layer, REF is about 70x better than FGRU and FRNN, as in the paper.
+  With the full-spectrum layer, FRNN is about 9x better than REF, and FGRU is equal to REF.
+  This result is the same for all 3 seeds and at all 66 validation steps, which is 2x the training horizon.
+- On the 1D strings, joint clipping does not explain the poor results of REF.
+  REF is 12x to 370x worse than FGRU at all clipping thresholds and in both conditions.
+- Joint clipping at 1, as in the paper, scales the gradients of all models by 0.08 to 0.18 on average over the training.
+  The model with the largest gradient sets this scale: FRNN on the 1D strings and on the full-spectrum 2D wave, REF on the original 2D wave.
+- The best 1D results come from FGRU without clipping, or with a threshold of 100: 3.5e-2 on the string and 2.7e-3 on the tension-modulated string.
+- The absolute values do not agree with the paper.
+  On the 2D wave with the original layer, FGRU and FRNN are about 10x worse and REF is about 20x worse than in the paper.
+
+## Common set-up
+
+The set-up is that of the training scripts at commit `e08b4b0` (Parker et al., 2022):
+
+- Data from `generate_dataset.py`: 1024 trajectories, half plucks or impulses at random positions, half random initial conditions; the last 103 trajectories validate.
+- One AdamW and one OneCycleLR (maximum learning rate 1e-3, weight decay 1e-4), log10(MSE) loss, 5000 epochs.
+- The seed sets the initial weights and the batch order; all runs use the dataset of seed 0.
+
+## 2D wave: original and full-spectrum layer
+
+Set-up: 40 x 38 grid, width 8, batch 400, learning rate 1e-4, joint clipping at 1 over the three models, 33 training steps.
+The validation set has 66 steps.
+`--layer full` replaces the `FourierConv2d` layers of FGRU and FRNN by `FourierConv2dFullSpectrum`, with the same initial weights for kx >= 0.
+REF has no `FourierConv2d` and starts from the same weights with both layers.
+
+Validation MSE over the 33 training steps (the metric of the paper):
+
+| Model | Paper | Original layer | Full-spectrum layer |
+|---|---|---|---|
+| FGRU | 1.86e-02 | 1.77e-01 [1.7e-01, 1.8e-01] | 2.74e-03 [2.3e-03, 3.7e-03] |
+| FRNN | 1.54e-02 | 1.68e-01 [1.7e-01, 1.7e-01] | 3.09e-04 [2.1e-04, 5.7e-04] |
+| REF | 1.12e-04 | 2.42e-03 [1.8e-03, 3.1e-03] | 2.74e-03 [2.0e-03, 4.0e-03] |
+
+Validation MSE per step (geometric mean over seeds):
+
+| Model | Layer | Step 1 | Step 33 | Step 66 |
+|---|---|---|---|---|
+| FGRU | original | 6.3e-02 | 2.0e-01 | 3.2e-01 |
+| FRNN | original | 5.6e-02 | 2.0e-01 | 2.5e-01 |
+| REF | original | 6.8e-04 | 3.6e-03 | 6.4e-03 |
+| FGRU | full spectrum | 3.7e-03 | 3.6e-03 | 9.3e-03 |
+| FRNN | full spectrum | 7.1e-04 | 3.4e-04 | 6.9e-04 |
+| REF | full spectrum | 7.6e-04 | 4.1e-03 | 7.4e-03 |
+
+Observations:
+
+- The full-spectrum layer decreases the error of FGRU by 65x and the error of FRNN by 540x.
+  REF does not change (2.42e-3 and 2.74e-3, with overlapping ranges), although joint clipping couples its training to the other two models.
+- With the full-spectrum layer, the geometric mean of the FRNN error stays below 1e-3 up to step 66.
+  The error of REF increases by 10x from step 1 to step 66.
+- With the original layer, the training MSE of FGRU and FRNN decreases slowly after epoch 1000 and ends at 0.28 and 0.15 (`wave2d_sweep/training.png`).
+- During training, the model with the lowest loss has the largest gradient norm and sets the joint clipping scale: REF with the original layer (91% of the squared joint norm), FRNN with the full-spectrum layer (86%).
+  The clipping scale is less than 0.1 from epoch 1000 to epoch 4000 with both layers.
+
+Figures: `spectral_truncation/wave2d_sweep/validation.png`, `validation_per_step.png`, `training.png`.
+
+## 1D strings: joint and separate clipping
+
+Set-up: 65 points, 119 training steps, batch 512, learning rate 2e-4, width 16 (string) or 32 (tension-modulated string).
+`joint` uses one optimiser and one clip over the three models, as in the paper; `separate` uses one optimiser and one clip for each model.
+The sweep uses the thresholds (max norm) 1 (the paper), 10, 100 and inf (no clipping).
+The paper gives a validation MSE of 7.79e-3 for FGRU and 0.350 for REF on the string.
+
+Linear string:
+
+| Max norm | Condition | FGRU | FRNN | REF |
+|---|---|---|---|---|
+| 1 | joint | 5.61e-02 [2.5e-02, 1.3e-01] | 6.13e-02 [4.5e-02, 1.1e-01] | 6.06e-01 [5.6e-01, 6.5e-01] |
+| 1 | separate | 4.49e-02 [1.6e-02, 1.1e-01] | 4.97e-02 [4.2e-02, 6.8e-02] | 5.30e-01 [4.9e-01, 5.5e-01] |
+| 10 | joint | 5.07e-02 [1.8e-02, 1.1e-01] | 6.57e-02 [4.3e-02, 1.1e-01] | 5.90e-01 [5.7e-01, 6.1e-01] |
+| 10 | separate | 3.63e-02 [1.0e-02, 1.0e-01] | 6.95e-02 [4.9e-02, 1.2e-01] | 5.60e-01 [5.3e-01, 5.9e-01] |
+| 100 | joint | 3.52e-02 [9.5e-03, 1.0e-01] | 6.98e-02 [3.8e-02, 1.7e-01] | 6.11e-01 [6.1e-01, 6.1e-01] |
+| 100 | separate | 3.52e-02 [9.5e-03, 1.0e-01] | 6.54e-02 [3.9e-02, 1.3e-01] | 6.03e-01 [5.9e-01, 6.2e-01] |
+| inf | joint | 3.52e-02 [9.5e-03, 1.0e-01] | 6.32e-02 [3.7e-02, 1.3e-01] | 6.12e-01 [6.0e-01, 6.2e-01] |
+| inf | separate | 3.52e-02 [9.5e-03, 1.0e-01] | 6.32e-02 [3.7e-02, 1.3e-01] | 6.12e-01 [6.0e-01, 6.2e-01] |
+
+Tension-modulated string:
+
+| Max norm | Condition | FGRU | FRNN | REF |
+|---|---|---|---|---|
+| 1 | joint | 7.05e-03 [3.0e-03, 3.0e-02] | 3.08e-02 [2.9e-02, 3.2e-02] | 9.92e-01 [8.7e-01, 1.1e+00] |
+| 1 | separate | 4.13e-03 [2.5e-03, 8.7e-03] | 3.06e-02 [3.0e-02, 3.1e-02] | 5.60e-01 [5.2e-01, 5.9e-01] |
+| 10 | joint | 6.43e-03 [2.5e-03, 3.7e-02] | 2.64e-02 [2.6e-02, 2.7e-02] | 9.80e-01 [9.3e-01, 1.0e+00] |
+| 10 | separate | 3.72e-03 [2.2e-03, 8.2e-03] | 2.75e-02 [2.6e-02, 2.9e-02] | 7.52e-01 [7.3e-01, 7.7e-01] |
+| 100 | joint | 2.80e-03 [1.7e-03, 6.2e-03] | 5.65e-02 [3.0e-02, 1.9e-01] | 9.55e-01 [8.9e-01, 1.0e+00] |
+| 100 | separate | 2.75e-03 [1.6e-03, 6.2e-03] | 2.95e-02 [2.8e-02, 3.2e-02] | 8.86e-01 [7.7e-01, 1.1e+00] |
+| inf | joint | 2.75e-03 [1.6e-03, 6.2e-03] | 3.70e-02 [2.5e-02, 7.2e-02] | 1.01e+00 [9.7e-01, 1.0e+00] |
+| inf | separate | 2.75e-03 [1.6e-03, 6.2e-03] | 3.70e-02 [2.5e-02, 7.2e-02] | 1.01e+00 [9.7e-01, 1.0e+00] |
+
+Observations:
+
+- REF stays between 0.53 and 1.01 at all thresholds; a value near 1 is the error of a zero prediction on normalised data.
+  Its best result is with separate clipping at 1 on both strings (0.53 and 0.56).
+  With separate clipping, REF trains to a lower training MSE than without clipping (0.24 against 0.64 on the string, 0.27 against 0.69 on the tension-modulated string), so clipping helps REF when REF has its own clip.
+- FRNN has the largest gradient norm and gets 86% to 88% of the squared joint norm at thresholds 1 and 10.
+  At threshold 1, joint clipping scales the gradients of all models by 0.13 (string) and 0.08 (tension-modulated string) on average.
+- FGRU improves when its own gradient is clipped less: separate clipping or a higher threshold.
+  On the tension-modulated string, the error decreases from 7.05e-3 (joint, 1) to 2.75e-3 (no clipping).
+  The ranges overlap at all thresholds, because the error of FGRU changes by up to 10x between seeds.
+- The seed-0 result of the first test, a 3.4x improvement of FGRU with separate clipping on the tension-modulated string, was mostly from that seed.
+- Without clipping, `joint` and `separate` give identical results, because no part of the update then couples the models.
+  This agreement is a check of the sweep code.
+  For the same reason, FGRU gets the same results at threshold 100 as without clipping: its gradient norm stays below 100.
+
+Figures: `gradient_clipping/results/validation.png` and `gradient_clipping/results/<system>/clipping-max_norm_<m>.png`.
+
+## Limitations
+
+- 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.
+- All runs use the dataset of seed 0; the sweep does not measure the effect of the data.
+- The validation set is the last 10% of the trajectories, which are all random initial conditions, as in the paper.
+  The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.
+- The absolute values do not agree with the paper, so the comparison with the paper is valid only for the ranking of the models.
+  The original scripts did not seed numpy, so their datasets cannot be regenerated.
+- The full-spectrum 2D runs use about 35 GB of the 40 GB A100; each log has one CUDA out-of-memory warning at the first epoch, after which PyTorch freed its cache and the run continued.
+
+## Data and reproducibility
+
+The repository keeps the data that is necessary to repeat the sweeps and to read their results:
+
+- The code, the run lists (`sweep_runs.txt`, `wave2d_sweep_runs.txt`) and the SLURM scripts.
+- The dataset metadata in `output/datasets/*.json` (settings, seed, shape, statistics of the training split); `generate_dataset.py` makes the arrays again.
+- For each sweep, `summary.json` (validation MSE per seed; for the 2D wave also per step) and the figures.
+
+The repository does not keep:
+
+- The per-run logs (`analysis/gradient_clipping/results/<system>/max_norm_<m>/seed_<s>/*.json`, `analysis/spectral_truncation/wave2d_sweep/layer_<l>/seed_<s>/run.json`, 230 MB in total with the models).
+- The trained models (`*.pt`), which are necessary to draw the extrapolation figures of the paper.
+- The dataset arrays (`*.npy`, 2 GB).
+
+Keep a copy of these files outside git, for example in the project storage of the cluster.
+`--merge` makes the figures and `summary.json` from the per-run logs.

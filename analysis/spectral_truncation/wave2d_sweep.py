@@ -19,7 +19,10 @@ Usage:
   uv run python analysis/spectral_truncation/wave2d_sweep.py --merge
 Each run writes run.json and models.pt (state dicts and normalisation multipliers) to
 wave2d_sweep/layer_<layer>-width_<width>/seed_<seed>; --merge reads every run and writes
-wave2d_sweep/summary.json (validation MSE per seed, also per step), validation.png, validation_per_step.png and training.png.
+wave2d_sweep/summary.json (validation MSE per seed, also per step, and the closure of each arm),
+validation.png, validation_vs_parameters.png, validation_per_step.png and training.png.
+An arm is one (layer, width) pair; its closure is the fraction of the log gap in
+validation MSE between the original and the full-spectrum layer at width 8 that it closes.
 """
 
 import argparse
@@ -44,6 +47,7 @@ from dafx22_fno.sweep_plots import (  # noqa: E402
     plot_per_step,
     plot_training,
     plot_validation,
+    plot_validation_vs_parameters,
 )
 from dafx22_fno.training import (  # noqa: E402
     Hyperparameters,
@@ -59,6 +63,7 @@ TRAIN_STEPS = 33
 HYPERPARAMETERS = Hyperparameters(lr=1e-4, max_lr=1e-3, weight_decay=1e-4, max_norm=1.0)
 LAYERS = ("original", "full")
 LAYER_LABELS = {"original": "original layer", "full": "full-spectrum layer"}
+ARM_LABELS = {"original": "original", "full": "full spectrum"}  # short, for tick labels
 NAMES = ("gru", "rnn", "ref")
 # Validation MSE of Parker et al. (2022), table of the 2D wave equation
 PAPER_VAL_MSE = {"gru": 1.86e-2, "rnn": 1.54e-2, "ref": 1.12e-4}
@@ -125,22 +130,49 @@ def run(args):
     save_models(models, norms, out_dir / "models.pt")
 
 
+def arm_key(layer, width):
+    return f"{layer}-width_{width}"
+
+
+def arm_label(layer, width):
+    return f"{ARM_LABELS[layer]}\nwidth {width}"
+
+
+def closure(val_mse):
+    """Fraction of the log gap between original and full-spectrum at WIDTH that each arm closes.
+
+    Geometric means over seeds; 0 is the original layer at WIDTH, 1 the full-spectrum layer.
+    Only FGRU and FRNN, the models whose width changes.
+    """
+    a, b = arm_key("original", WIDTH), arm_key("full", WIDTH)
+    if a not in val_mse or b not in val_mse:
+        return {}
+    log_mean = {k: {n: np.mean(np.log(v)) for n, v in by_model.items()} for k, by_model in val_mse.items()}
+    return {
+        k: {n: float((log_mean[a][n] - log_mean[k][n]) / (log_mean[a][n] - log_mean[b][n])) for n in ("gru", "rnn")}
+        for k in val_mse
+        if k not in (a, b)
+    }
+
+
 def merge(results_dir):
-    """Figures and summary.json over seeds of every run in results_dir."""
-    runs = {layer: [] for layer in LAYERS}
+    """Figures and summary.json over seeds of every run in results_dir, per (layer, width) arm."""
+    by_arm = {}
     for path in sorted(results_dir.glob("layer_*/seed_*/run.json")):
         result = json.loads(path.read_text())
-        runs[result["config"]["layer"]].append(result)
-    runs = {layer: rs for layer, rs in runs.items() if rs}
-    val_mse = {
-        layer: {n: [r["validation"][n]["val_mse"] for r in rs] for n in NAMES}
-        for layer, rs in runs.items()
-    }
+        by_arm.setdefault((result["config"]["layer"], result["config"]["width"]), []).append(result)
+    arms = sorted(by_arm, key=lambda arm: (LAYERS.index(arm[0]), arm[1]))
+    runs = {arm_key(*arm): by_arm[arm] for arm in arms}
+    labels = {arm_key(*arm): arm_label(*arm) for arm in arms}
+    val_mse = {k: {n: [r["validation"][n]["val_mse"] for r in rs] for n in NAMES} for k, rs in runs.items()}
     summary = {
         "paper": PAPER_VAL_MSE,
         **{
-            layer: {
-                "seeds": [r["config"]["seed"] for r in runs[layer]],
+            k: {
+                "layer": rs[0]["config"]["layer"],
+                "width": rs[0]["config"]["width"],
+                "parameters": rs[0]["config"]["parameters"],
+                "seeds": [r["config"]["seed"] for r in rs],
                 **{
                     n: {
                         "val_mse": values,
@@ -148,48 +180,58 @@ def merge(results_dir):
                         "min": min(values),
                         "max": max(values),
                         # Per seed, so the extrapolation results survive without the raw runs
-                        "val_mse_per_step": [
-                            r["validation"][n]["val_mse_per_step"] for r in runs[layer]
-                        ],
+                        "val_mse_per_step": [r["validation"][n]["val_mse_per_step"] for r in rs],
                     }
-                    for n, values in by_model.items()
+                    for n, values in val_mse[k].items()
                 },
             }
-            for layer, by_model in val_mse.items()
+            for k, rs in runs.items()
         },
+        "closure": closure(val_mse),
     }
     (results_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     plot_validation(
         {f"2D wave, validation MSE over {TRAIN_STEPS} steps": {
-            LAYER_LABELS[layer]: {"joint clipping": by_model} for layer, by_model in val_mse.items()
+            labels[k]: {"joint clipping": by_model} for k, by_model in val_mse.items()
         }},
         results_dir / "validation.png",
         "FourierConv2d",
     )
+    plot_validation_vs_parameters(
+        {
+            n: [
+                (LAYER_LABELS[summary[k]["layer"]], summary[k]["parameters"][n], val_mse[k][n],
+                 f"width {summary[k]['width']}")
+                for k in runs
+            ]
+            for n in ("gru", "rnn")
+        },
+        results_dir / "validation_vs_parameters.png",
+        f"2D wave, validation MSE over {TRAIN_STEPS} steps",
+    )
     plot_per_step(
         {
-            LAYER_LABELS[layer]: {
-                n: [r["validation"][n]["val_mse_per_step"] for r in rs] for n in NAMES
-            }
-            for layer, rs in runs.items()
+            labels[k]: {n: [r["validation"][n]["val_mse_per_step"] for r in rs] for n in NAMES}
+            for k, rs in runs.items()
         },
         results_dir / "validation_per_step.png",
         TRAIN_STEPS,
     )
     plot_training(
-        [(LAYER_LABELS[layer], [r["log"] for r in rs], True) for layer, rs in runs.items()],
+        [(labels[k].replace("\n", ", "), [r["log"] for r in rs], True) for k, rs in runs.items()],
         results_dir / "training.png",
         "2D wave, joint clipping at 1",
     )
-    print("| model | paper | " + " | ".join(LAYER_LABELS[layer] for layer in runs) + " |")
+    print("| model | paper | " + " | ".join(labels[k].replace("\n", ", ") for k in runs) + " |")
     print("|---|---|" + "---|" * len(runs))
     for n in NAMES:
         cells = [
-            f"{summary[layer][n]['geometric_mean']:.2e} "
-            f"[{summary[layer][n]['min']:.1e}, {summary[layer][n]['max']:.1e}]"
-            for layer in runs
+            f"{summary[k][n]['geometric_mean']:.2e} [{summary[k][n]['min']:.1e}, {summary[k][n]['max']:.1e}]"
+            for k in runs
         ]
         print(f"| {MODEL_LABELS[n]} | {PAPER_VAL_MSE[n]:.2e} | " + " | ".join(cells) + " |")
+    for k, by_model in summary["closure"].items():
+        print(f"closure {k}: " + ", ".join(f"{MODEL_LABELS[n]} {c:.2f}" for n, c in by_model.items()))
 
 
 def main():

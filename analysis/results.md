@@ -66,7 +66,7 @@ Observations:
 - During training, the model with the lowest loss has the largest gradient norm and sets the joint clipping scale: REF with the original layer (91% of the squared joint norm), FRNN with the full-spectrum layer (86%).
   The clipping scale is less than 0.1 from epoch 1000 to epoch 4000 with both layers.
 
-A full-scale control for the parameter count (original layer at width 11 and 12, full-spectrum layer at width 6) is in progress; see "Width control" in `spectral_truncation/report.md`.
+A full-scale control for the parameter count (original layer at width 11 and 12, full-spectrum layer at width 6) is in the queue (December 2026); see "Width control" in `spectral_truncation/report.md`.
 
 Figures: `spectral_truncation/wave2d_sweep/validation.png`, `validation_vs_parameters.png`, `validation_per_step.png`, `training.png`.
 

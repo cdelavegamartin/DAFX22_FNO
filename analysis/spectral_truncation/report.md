@@ -225,6 +225,20 @@ For FGRU and FRNN, closure(X) = (log MSE(A) − log MSE(X)) / (log MSE(A) − lo
 - If closure(E) is more than 0.5, the full-spectrum layer does not need the extra parameters.
 - If both statements are true, the parameter count does not explain the gain.
 
+Status (7 December 2026): the 9 runs of arms C–E (lines 7–15 of `wave2d_sweep_runs.txt`, seeds 0–2) are in the Andrena queue.
+The results will be added here and to `../results.md`.
+
+What the possible results would tell us, for each of FGRU and FRNN:
+
+| closure(C), closure(D) | closure(E) | Interpretation |
+|---|---|---|
+| both < 0.5 | > 0.5 | The parameter count does not explain the gain; the restored negative-$k_x$ half does. This supports the conclusion of `../results.md` on the ranking of the paper. |
+| at least one ≥ 0.5 | > 0.5 | More channels partly make up for the missing half, but the full-spectrum layer does not need them; the truncation is still sufficient to explain the gain. |
+| both < 0.5 | ≤ 0.5 | The full spectrum is necessary but not sufficient: the full-spectrum layer also needs the channel capacity of width 8. The gain at width 8 is partly from the larger model. |
+| at least one ≥ 0.5 | ≤ 0.5 | The parameter count explains a large part of the gain; the conclusion of `../results.md` on the ranking of the paper must be made weaker. |
+
+If FGRU and FRNN give different results, report both; FRNN had the larger gain at width 8 (540x against 65x).
+
 `--merge` prints the closure of each arm and writes it to `summary.json`.
 The models share one seeded random stream, so REF starts from other weights in arms C–E than in arms A and B at the same seed.
 A wider FGRU or FRNN can also change the joint clip scale that REF gets; `training.png` shows the gradient norms and the clip scale of each arm.

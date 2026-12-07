@@ -7,15 +7,18 @@ their parameters, joint gradient clipping at 1, log10(MSE) loss, batch 400, 5000
 `--layer full` replaces the FourierConv2d layers of FGRU and FRNN by
 FourierConv2dFullSpectrum, keeping the original initial weights for kx >= 0; REF has no
 FourierConv2d and starts from the same weights in both layers.
+`--width` sets the width of FGRU and FRNN (default 8, as in the paper), as a control for
+the parameter count of the full-spectrum layer; REF stays at width 8. The models share one
+seeded random stream, so REF starts from other weights when the width is not 8.
 The models train on the first 33 output steps of a longer dataset and validate on its
 last 10% of trajectories, over 33 steps (the paper's metric) and per step over all steps.
 
 Usage:
   uv run python generate_dataset.py wave2d --steps 67   # 66 output steps
-  uv run python analysis/spectral_truncation/wave2d_sweep.py --layer original --seed 0 --device cuda
+  uv run python analysis/spectral_truncation/wave2d_sweep.py --layer original --width 8 --seed 0 --device cuda
   uv run python analysis/spectral_truncation/wave2d_sweep.py --merge
 Each run writes run.json and models.pt (state dicts and normalisation multipliers) to
-wave2d_sweep/layer_<layer>/seed_<seed>; --merge reads every run and writes
+wave2d_sweep/layer_<layer>-width_<width>/seed_<seed>; --merge reads every run and writes
 wave2d_sweep/summary.json (validation MSE per seed, also per step), validation.png, validation_per_step.png and training.png.
 """
 
@@ -51,7 +54,7 @@ from dafx22_fno.training import (  # noqa: E402
 )
 from full_spectrum import use_full_spectrum  # noqa: E402
 
-WIDTH = 8
+WIDTH = 8  # paper; also the width of REF in every run
 TRAIN_STEPS = 33
 HYPERPARAMETERS = Hyperparameters(lr=1e-4, max_lr=1e-3, weight_decay=1e-4, max_norm=1.0)
 LAYERS = ("original", "full")
@@ -70,12 +73,15 @@ def with_full_spectrum(model):
     return full
 
 
-def build_models(nx, ny, seed, layer):
-    """FGRU, FRNN, REF in the order of e08b4b0, seeded; FGRU and FRNN converted for `full`."""
+def build_models(nx, ny, seed, layer, width):
+    """FGRU and FRNN at `width`, REF at WIDTH, in the order of e08b4b0, seeded.
+
+    FGRU and FRNN are converted for `full`.
+    """
     torch.manual_seed(seed)
     models = {
-        "gru": FNO_GRU_2d(3, 3, nx, ny, width=WIDTH),
-        "rnn": FNO_RNN_2d(3, 3, nx, ny, depth=3, width=WIDTH),
+        "gru": FNO_GRU_2d(3, 3, nx, ny, width=width),
+        "rnn": FNO_RNN_2d(3, 3, nx, ny, depth=3, width=width),
         "ref": FNO_Markov_2d(3, 3, nx, ny, depth=3, width=WIDTH),
     }
     if layer == "full":
@@ -85,11 +91,11 @@ def build_models(nx, ny, seed, layer):
 
 
 def run(args):
-    out_dir = args.out_dir or RESULTS / f"layer_{args.layer}" / f"seed_{args.seed}"
+    out_dir = args.out_dir or RESULTS / f"layer_{args.layer}-width_{args.width}" / f"seed_{args.seed}"
     out_dir.mkdir(parents=True, exist_ok=True)
     x_train, y_train, x_val, y_val, norms = load_normalised(args.data, train_steps=TRAIN_STEPS)
     print(f"data: train {tuple(y_train.shape)}, validation {tuple(y_val.shape)}")
-    models = build_models(x_train.shape[2], x_train.shape[3], args.seed, args.layer)
+    models = build_models(x_train.shape[2], x_train.shape[3], args.seed, args.layer, args.width)
     models = {n: m.to(args.device) for n, m in models.items()}
     log = train(
         models,
@@ -105,7 +111,7 @@ def run(args):
         "config": {
             "layer": args.layer,
             "data": str(args.data),
-            "width": WIDTH,
+            "width": args.width,
             "train_steps": TRAIN_STEPS,
             "epochs": args.epochs,
             "batch_size": args.batch_size,
@@ -189,6 +195,7 @@ def merge(results_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--layer", choices=LAYERS)
+    parser.add_argument("--width", type=int, default=WIDTH, help="width of FGRU and FRNN")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--epochs", type=int, default=5000)
     parser.add_argument("--batch-size", type=int, default=400)
@@ -203,7 +210,7 @@ def main():
         "--out-dir",
         type=Path,
         default=None,
-        help="run: default wave2d_sweep/layer_<layer>/seed_<seed>; "
+        help="run: default wave2d_sweep/layer_<layer>-width_<width>/seed_<seed>; "
         "--merge: default wave2d_sweep/",
     )
     parser.add_argument("--merge", action="store_true", help="figures and summary over all runs")

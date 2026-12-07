@@ -35,6 +35,9 @@ set -euo pipefail
 
 cd "$SLURM_SUBMIT_DIR"
 source .venv/bin/activate
+# Lets PyTorch grow its GPU memory blocks instead of leaving free gaps between them:
+# more headroom near the 40 GB limit, same results (the width-8 runs ran without it)
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 RUN=$(sed -n "${SLURM_ARRAY_TASK_ID}p" analysis/spectral_truncation/wave2d_sweep_runs.txt)
 echo "task=$SLURM_ARRAY_TASK_ID arguments: $RUN host=$(hostname)"

@@ -15,10 +15,10 @@
 #SBATCH -o %x.o%A_%a           # jobname.o<job id>_<array index>
 #SBATCH -A pilot_andrena
 #SBATCH -p andrena
-#SBATCH -n 8                   # 8 cores
-#SBATCH --cpus-per-gpu=8
-#SBATCH -t 48:0:0              # 48 hour runtime
-#SBATCH --mem-per-cpu=7500M    # 8 * 7.5G = 60G total system RAM
+#SBATCH -n 12                  # 12 cores
+#SBATCH --cpus-per-gpu=12      # Andrena: 12 cores per GPU
+#SBATCH -t 240:0:0             # 240 hour runtime
+#SBATCH --mem-per-cpu=7500M    # 12 * 7.5G = 90G total system RAM
 #SBATCH --gres=gpu:1           # 1 GPU of any type
 #SBATCH --mail-type=END,FAIL
 #SBATCH --constraint="ampere|hopper"

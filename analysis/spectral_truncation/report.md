@@ -228,6 +228,8 @@ For FGRU and FRNN, closure(X) = (log MSE(A) − log MSE(X)) / (log MSE(A) − lo
 `--merge` prints the closure of each arm and writes it to `summary.json`.
 The models share one seeded random stream, so REF starts from other weights in arms C–E than in arms A and B at the same seed.
 A wider FGRU or FRNN can also change the joint clip scale that REF gets; `training.png` shows the gradient norms and the clip scale of each arm.
+The width-control runs use `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (set in `wave2d_sweep.sbatch`), which changes the GPU memory layout but not the results; the width-8 runs did not use it.
+The original layer at width 12 needs more memory than a 40 GB A100 holds, so its runs use `--constraint=hopper`.
 
 ## Implications
 

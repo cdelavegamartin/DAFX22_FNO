@@ -35,7 +35,7 @@ The original scripts did not seed numpy, so their exact datasets cannot be regen
 
 `analysis/spectral_truncation/` compares the spectral layers of FGRU/FRNN (`FourierConv2d`) and REF (`SpectralConv2d`).
 `FourierConv2d` drops the negative-kx half of the 2D spectrum; see `analysis/spectral_truncation/report.md`.
-`analysis/spectral_truncation/wave2d_sweep.py` retrains the 2D wave models at full scale with the original and the full-spectrum layer (issue #2).
+`analysis/spectral_truncation/wave2d_sweep.py` retrains the 2D wave models at full scale with the original and the full-spectrum layer (issue #2), and at other widths as a control for the parameter count.
 
 ## Gradient clipping analysis
 

@@ -4,7 +4,14 @@
     "rnn": 0.0154,
     "ref": 0.000112
   },
-  "original": {
+  "original-width_8": {
+    "layer": "original",
+    "width": 8,
+    "parameters": {
+      "gru": 656699,
+      "rnn": 656915,
+      "ref": 309003
+    },
     "seeds": [
       0,
       1,
@@ -659,7 +666,14 @@
       ]
     }
   },
-  "full": {
+  "full-width_8": {
+    "layer": "full",
+    "width": 8,
+    "parameters": {
+      "gru": 1313339,
+      "rnn": 1313555,
+      "ref": 309003
+    },
     "seeds": [
       0,
       1,
@@ -1313,5 +1327,6 @@
         ]
       ]
     }
-  }
+  },
+  "closure": {}
 }

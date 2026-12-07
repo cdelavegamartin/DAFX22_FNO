@@ -112,7 +112,13 @@ def run(args):
         args.seed,
         args.device,
     )
+    # Reserved, not allocated, memory: closer to what the GPU must hold (smoke tests)
+    peak_memory_gib = (
+        torch.cuda.max_memory_reserved() / 2**30 if args.device.startswith("cuda") else None
+    )
+    print(f"peak GPU memory reserved: {peak_memory_gib} GiB")
     result = {
+        "peak_gpu_memory_gib": peak_memory_gib,
         "config": {
             "layer": args.layer,
             "data": str(args.data),

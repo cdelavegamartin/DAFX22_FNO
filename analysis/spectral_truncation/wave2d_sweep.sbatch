@@ -1,28 +1,35 @@
 #!/bin/bash
 # 2D wave, original vs full-spectrum FourierConv2d (issue #2): one array task per line
-# of analysis/spectral_truncation/wave2d_sweep_runs.txt, {original, full} x seeds 0-2.
-# Every task trains FGRU, FRNN and REF together with joint clipping, as in the paper.
+# of analysis/spectral_truncation/wave2d_sweep_runs.txt:
+#   lines 1-6:   {original, full} x seeds 0-2 at width 8 (the paper)
+#   lines 7-15:  width control for the parameter count, seeds 0-2 each:
+#                original width 11 (7-9), original width 12 (10-12), full width 6 (13-15)
+# Every task trains FGRU, FRNN and REF together with joint clipping, as in the paper;
+# the width applies to FGRU and FRNN, REF stays at width 8.
 # Submit from the repository root, after `uv sync --extra cu126` and
 # `uv run --extra cu126 python generate_dataset.py wave2d --steps 67`
 # (output/datasets/wave2d-n_1024-steps_67-seed_0.npy, 66 output steps):
-#   sbatch analysis/spectral_truncation/wave2d_sweep.sbatch           # all 6 runs
+#   sbatch analysis/spectral_truncation/wave2d_sweep.sbatch           # all 15 runs
+#   sbatch -a 7-15 analysis/spectral_truncation/wave2d_sweep.sbatch   # width control only
 #   sbatch -a 1 analysis/spectral_truncation/wave2d_sweep.sbatch      # one line
 # Arguments after the script name go to wave2d_sweep.py. A smoke test MUST write
-# elsewhere, or --merge mixes it with the real runs; run one first to check GPU
-# memory and the time per epoch:
-#   sbatch -a 1 analysis/spectral_truncation/wave2d_sweep.sbatch --epochs 1 --out-dir output/smoke
+# elsewhere, or --merge mixes it with the real runs, and each task to its own directory;
+# run one per new configuration first to check GPU memory and the time per epoch:
+#   for i in 7 10 13; do
+#     sbatch -a $i analysis/spectral_truncation/wave2d_sweep.sbatch --epochs 1 --out-dir output/smoke/line_$i
+#   done
 #SBATCH -J dafx22-wave2d
 #SBATCH -o %x.o%A_%a           # jobname.o<job id>_<array index>
 #SBATCH -A pilot_andrena
 #SBATCH -p andrena
-#SBATCH -n 8                   # 8 cores
-#SBATCH --cpus-per-gpu=8
-#SBATCH -t 96:0:0              # 96 hour runtime
-#SBATCH --mem-per-cpu=7500M    # 8 * 7.5G = 60G total system RAM
+#SBATCH -n 12                  # 12 cores
+#SBATCH --cpus-per-gpu=12      # Andrena: 12 cores per GPU
+#SBATCH -t 240:0:0             # 240 hour runtime
+#SBATCH --mem-per-cpu=7500M    # 12 * 7.5G = 90G total system RAM
 #SBATCH --gres=gpu:1           # 1 GPU of any type
 #SBATCH --mail-type=END,FAIL
 #SBATCH --constraint="ampere|hopper"
-#SBATCH -a 1-6
+#SBATCH -a 1-15
 
 set -euo pipefail
 

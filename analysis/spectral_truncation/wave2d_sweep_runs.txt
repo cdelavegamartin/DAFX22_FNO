@@ -4,3 +4,12 @@
 --layer full --seed 0
 --layer full --seed 1
 --layer full --seed 2
+--layer original --width 11 --seed 0
+--layer original --width 11 --seed 1
+--layer original --width 11 --seed 2
+--layer original --width 12 --seed 0
+--layer original --width 12 --seed 1
+--layer original --width 12 --seed 2
+--layer full --width 6 --seed 0
+--layer full --width 6 --seed 1
+--layer full --width 6 --seed 2

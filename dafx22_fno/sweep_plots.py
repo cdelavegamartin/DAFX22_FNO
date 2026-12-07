@@ -9,6 +9,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
@@ -23,6 +24,7 @@ PANELS = (
     ("scale", "Gradient scale applied by clipping", False),
 )
 SMOOTHING_EPOCHS = 25
+PER_STEP_COLUMNS = 3
 
 
 def smooth(y, window=SMOOTHING_EPOCHS):
@@ -97,8 +99,10 @@ def plot_validation(panels, path, xlabel):
     panels: {panel title: {x label: {condition: {model: [val MSE per seed]}}}}; conditions
     are told apart by marker fill (first filled, second hollow) and offset along x.
     """
+    # At least 1.25 inch per x position, so long tick labels do not overlap
+    panel_width = max(5, 1.25 * max(len(by_x) for by_x in panels.values()))
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(5 * len(panels), 3.4), layout="constrained", squeeze=False
+        1, len(panels), figsize=(panel_width * len(panels), 3.4), layout="constrained", squeeze=False
     )
     conditions, names = [], []
     for ax, (panel_title, by_x) in zip(axes[0], panels.items()):
@@ -143,14 +147,19 @@ def plot_per_step(panels, path, train_steps):
     """Validation MSE per output step: geometric mean over seeds and min-max band.
 
     panels: {panel title: {model: [per-step validation MSE per seed]}}; panels share the
-    y-axis, and a vertical line marks the end of the training horizon.
+    y-axis, at most PER_STEP_COLUMNS per row, and a vertical line marks the end of the
+    training horizon.
     """
+    ncols = min(len(panels), PER_STEP_COLUMNS)
+    nrows = -(-len(panels) // ncols)
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(5 * len(panels), 3.4),
+        nrows, ncols, figsize=(5 * ncols, 3.4 * nrows),
         sharey=True, layout="constrained", squeeze=False,
     )
+    for ax in axes.flat[len(panels):]:
+        ax.set_visible(False)
     names = []
-    for ax, (panel_title, by_model) in zip(axes[0], panels.items()):
+    for ax, (panel_title, by_model) in zip(axes.flat, panels.items()):
         for name, curves in by_model.items():
             if name not in names:
                 names.append(name)
@@ -167,9 +176,60 @@ def plot_per_step(panels, path, train_steps):
         ax.set(yscale="log", title=panel_title, xlabel="output step")
         ax.grid(True, color="#d8d7d2", lw=0.5)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0][0].set_ylabel("validation MSE")
+    for row in axes:
+        row[0].set_ylabel("validation MSE")
     handles = [Line2D([], [], color=MODEL_COLORS[n], lw=1.5, label=MODEL_LABELS[n]) for n in names]
     handles.append(Patch(color=SHARED_COLOR, alpha=0.2, label="min-max over seeds"))
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), frameon=False)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_validation_vs_parameters(panels, path, title):
+    """Validation MSE against the parameter count, one panel per model.
+
+    panels: {model: [(series, parameters, [val MSE per seed], point label)]}; series (for
+    example the layer) are told apart by marker fill (first filled, second hollow) and a
+    line through their points, seeds are small dots and the geometric mean a large marker.
+    """
+    fig, axes = plt.subplots(
+        1, len(panels), figsize=(5 * len(panels), 3.4), layout="constrained", squeeze=False
+    )
+    series = []
+    for ax, (name, points) in zip(axes[0], panels.items()):
+        color = MODEL_COLORS[name]
+        for label, parameters, values, point_label in points:
+            if label not in series:
+                series.append(label)
+        for s, label in enumerate(series):
+            line = sorted(
+                (parameters, np.exp(np.mean(np.log(values))), values, point_label)
+                for lab, parameters, values, point_label in points
+                if lab == label
+            )
+            ax.plot([p[0] for p in line], [p[1] for p in line], color=color, lw=1, alpha=0.5)
+            for parameters, mean, values, point_label in line:
+                ax.scatter([parameters] * len(values), values, s=10, color=color, alpha=0.6, lw=0)
+                ax.scatter(
+                    parameters, mean, s=60, marker="o", facecolors=color if s == 0 else "none",
+                    edgecolors=color, linewidths=1.5, zorder=3,
+                )
+                # Second series below its markers, so near points of two series stay legible
+                ax.annotate(
+                    point_label, (parameters, mean), xytext=(6, 4 if s == 0 else -12),
+                    textcoords="offset points", fontsize=8, color=SHARED_COLOR,
+                )
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x / 1e6:.1f}M"))
+        ax.set(yscale="log", title=f"{MODEL_LABELS[name]}, {title}", xlabel="parameters",
+               ylabel="validation MSE")
+        ax.grid(True, color="#d8d7d2", lw=0.5)
+        ax.spines[["top", "right"]].set_visible(False)
+    handles = [
+        Line2D([], [], ls="", marker="o", markersize=7, color=SHARED_COLOR,
+               markerfacecolor=SHARED_COLOR if s == 0 else "none", label=f"{label} (geometric mean)")
+        for s, label in enumerate(series)
+    ]
+    handles.append(Line2D([], [], ls="", marker="o", markersize=3, color=SHARED_COLOR, label="one seed"))
     fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), frameon=False)
     fig.savefig(path, dpi=150)
     plt.close(fig)

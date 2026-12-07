@@ -185,6 +185,7 @@ MSE is on data normalised to unit standard deviation per channel; a zero predict
 - With the full spectrum, FRNN beats REF by a factor of about 3 at every horizon; with the original layer, REF beats both FGRU and FRNN.
   This reproduces the ordering reversal of Parker et al. on the 2D wave equation and removes it once the layer is complete.
 - The width-11 controls stay at the level of the width-8 models, so the extra parameters alone do not explain the improvement.
+  The full-scale sweep repeats this control from both sides; see "Width control" below.
 - FGRU improves less; its outputs decay towards zero after the training length (MSE ≈ 1), with or without the fix.
 - FRNN without the fix diverges past the training length (MSE 7.8 at 66 steps); with the fix it stays below REF up to 66 steps.
 
@@ -198,8 +199,51 @@ REF has no `FourierConv2d`, so it starts from the same weights under both layers
 The models train on the first 33 output steps of a 66-step dataset, and validation reports the MSE over 33 steps (the paper's metric) and per step over 66.
 Each run saves `run.json` and its state dicts and normalisation multipliers (`models.pt`), so the paper's example figures can be redrawn without retraining.
 git does not track these per-run files; it tracks the output of `--merge`.
-`wave2d_sweep.sbatch` runs {original, full} x seeds 0–2.
+`wave2d_sweep.sbatch` runs {original, full} x seeds 0–2 at width 8 (lines 1–6 of `wave2d_sweep_runs.txt`) and the width control (lines 7–15).
 The full-scale results confirm the reduced-scale retraining: with the full-spectrum layer, FRNN (3.1e-4) is about 9x better than REF (2.7e-3), and with the original layer REF is about 70x better than FGRU and FRNN; see `../results.md`.
+
+### Width control
+
+The full-spectrum layer doubles the spectral parameters of FGRU and FRNN.
+The width control examines if the parameter count explains the gain, with the parameter count of the other layer matched from above and from below.
+`--width` sets the width of FGRU and FRNN; REF stays at width 8.
+A smaller number of modes is not a valid control, because it removes the high wavenumbers along one axis only.
+
+| Arm | Layer | Width | FRNN parameters | Question |
+|---|---|---|---|---|
+| A | original | 8 | 656,915 | reference |
+| B | full spectrum | 8 | 1,313,555 | reference |
+| C | original | 11 | 1,204,316 | Are more parameters enough? (just below B) |
+| D | original | 12 | 1,423,275 | Are more parameters enough? (just above B) |
+| E | full spectrum | 6 | 766,251 | Are more parameters necessary? (near A) |
+
+FGRU has approximately the same parameter counts.
+The decision rule was set before the runs.
+For FGRU and FRNN, closure(X) = (log MSE(A) − log MSE(X)) / (log MSE(A) − log MSE(B)), with the geometric mean over seeds of the validation MSE over 33 steps:
+
+- If closure(C) and closure(D) are both less than 0.5, more parameters with the original layer are not enough.
+- If closure(E) is more than 0.5, the full-spectrum layer does not need the extra parameters.
+- If both statements are true, the parameter count does not explain the gain.
+
+Status (7 December 2026): the 9 runs of arms C–E (lines 7–15 of `wave2d_sweep_runs.txt`, seeds 0–2) are in the Andrena queue.
+The results will be added here and to `../results.md`.
+
+What the possible results would tell us, for each of FGRU and FRNN:
+
+| closure(C), closure(D) | closure(E) | Interpretation |
+|---|---|---|
+| both < 0.5 | > 0.5 | The parameter count does not explain the gain; the restored negative-$k_x$ half does. This supports the conclusion of `../results.md` on the ranking of the paper. |
+| at least one ≥ 0.5 | > 0.5 | More channels partly make up for the missing half, but the full-spectrum layer does not need them; the truncation is still sufficient to explain the gain. |
+| both < 0.5 | ≤ 0.5 | The full spectrum is necessary but not sufficient: the full-spectrum layer also needs the channel capacity of width 8. The gain at width 8 is partly from the larger model. |
+| at least one ≥ 0.5 | ≤ 0.5 | The parameter count explains a large part of the gain; the conclusion of `../results.md` on the ranking of the paper must be made weaker. |
+
+If FGRU and FRNN give different results, report both; FRNN had the larger gain at width 8 (540x against 65x).
+
+`--merge` prints the closure of each arm and writes it to `summary.json`.
+The models share one seeded random stream, so REF starts from other weights in arms C–E than in arms A and B at the same seed.
+A wider FGRU or FRNN can also change the joint clip scale that REF gets; `training.png` shows the gradient norms and the clip scale of each arm.
+The width-control runs use `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (set in `wave2d_sweep.sbatch`), which changes the GPU memory layout but not the results; the width-8 runs did not use it.
+REF sets the peak GPU memory in every arm: 30.1 GiB for one training batch, against at most 23.3 GiB for FGRU or FRNN (original layer, width 12), measured on an A100 80GB; all arms fit on the 40 GB A100s of Andrena.
 
 ## Implications
 
@@ -220,6 +264,7 @@ The full-scale results confirm the reduced-scale retraining: with the full-spect
 - The retraining uses one seed, 128 training examples, 10-step rollouts and 300 epochs, and per-model optimisers instead of the joint optimiser and clipping of `train_2d_wave.py`.
 - The passband metric uses the zero-padded, non-periodic layer, so waves not on the padded DFT grid leak energy; the values are therefore not exactly 0 or 1.
 - The fix doubles the spectral parameters of `FourierConv2d`; the width-11 controls match the parameter count but also change the channel width, so they control for capacity only approximately.
+  The full-scale width control adds the full-spectrum layer at width 6, which has approximately the parameter count of the original layer at width 8 and all wavenumbers.
 - Side finding, not investigated: `WaveSolver2D` calls `trapz(xs, funX)`, which passes the grid as the integrand; `numpy.trapz` takes `(y, x)`.
 
 ## Reproduce
@@ -243,11 +288,12 @@ Full-scale sweep, on a GPU cluster:
 ```bash
 uv sync --extra cu126
 uv run python generate_dataset.py wave2d --steps 67   # output/datasets/wave2d-n_1024-steps_67-seed_0.npy
-sbatch analysis/spectral_truncation/wave2d_sweep.sbatch
+sbatch analysis/spectral_truncation/wave2d_sweep.sbatch            # all 15 runs
+sbatch -a 7-15 analysis/spectral_truncation/wave2d_sweep.sbatch    # width control only
 # afterwards:
 uv run python analysis/spectral_truncation/wave2d_sweep.py --merge
 ```
 
 `compare_spectral_layers.py` writes `results.json` and `figures/fig1`–`fig6`.
 `retrain_full_spectrum.py` writes `retrain_results.json` and `figures/fig7_retrain.png`.
-`wave2d_sweep.py --merge` writes `wave2d_sweep/summary.json`, `validation.png`, `validation_per_step.png` and `training.png`.
+`wave2d_sweep.py --merge` writes `wave2d_sweep/summary.json`, `validation.png`, `validation_vs_parameters.png`, `validation_per_step.png` and `training.png`, with one arm for each (layer, width) pair.

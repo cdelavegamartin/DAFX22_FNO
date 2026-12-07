@@ -66,7 +66,9 @@ Observations:
 - During training, the model with the lowest loss has the largest gradient norm and sets the joint clipping scale: REF with the original layer (91% of the squared joint norm), FRNN with the full-spectrum layer (86%).
   The clipping scale is less than 0.1 from epoch 1000 to epoch 4000 with both layers.
 
-Figures: `spectral_truncation/wave2d_sweep/validation.png`, `validation_per_step.png`, `training.png`.
+A full-scale control for the parameter count (original layer at width 11 and 12, full-spectrum layer at width 6) is in the queue (December 2026); see "Width control" in `spectral_truncation/report.md`.
+
+Figures: `spectral_truncation/wave2d_sweep/validation.png`, `validation_vs_parameters.png`, `validation_per_step.png`, `training.png`.
 
 ## 1D strings: joint and separate clipping
 
@@ -138,7 +140,7 @@ The repository keeps the data that is necessary to repeat the sweeps and to read
 
 The repository does not keep:
 
-- The per-run logs (`analysis/gradient_clipping/results/<system>/max_norm_<m>/seed_<s>/*.json`, `analysis/spectral_truncation/wave2d_sweep/layer_<l>/seed_<s>/run.json`, 230 MB in total with the models).
+- The per-run logs (`analysis/gradient_clipping/results/<system>/max_norm_<m>/seed_<s>/*.json`, `analysis/spectral_truncation/wave2d_sweep/layer_<l>-width_<w>/seed_<s>/run.json`, 230 MB in total with the models).
 - The trained models (`*.pt`), which are necessary to draw the extrapolation figures of the paper.
 - The dataset arrays (`*.npy`, 2 GB).
 

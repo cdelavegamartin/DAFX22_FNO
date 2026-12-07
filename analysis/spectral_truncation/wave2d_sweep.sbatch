@@ -24,7 +24,7 @@
 #SBATCH -p andrena
 #SBATCH -n 12                  # 12 cores
 #SBATCH --cpus-per-gpu=12      # Andrena: 12 cores per GPU
-#SBATCH -t 24:0:0              # 24 hour runtime (width-8 runs took less than 10 h)
+#SBATCH -t 96:0:0              # 96 hour runtime (width-8 runs took less than 10 h)
 #SBATCH --mem-per-cpu=7500M    # 12 * 7.5G = 90G total system RAM
 #SBATCH --gres=gpu:1           # 1 GPU of any type
 #SBATCH --mail-type=END,FAIL

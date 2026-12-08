@@ -16,6 +16,8 @@ Usage (system: string or nonlinear_string):
   uv run python analysis/gradient_clipping/clip_test_1d.py --system string --condition joint
   uv run python analysis/gradient_clipping/clip_test_1d.py --system string --condition separate
   uv run python analysis/gradient_clipping/clip_test_1d.py --merge
+--ref-modes sets the number of rfft bins of REF's spectral layers (default 20, as
+e08b4b0; at most the bins of the padded grid); see with_ref_modes.
 Each run writes <condition>.json and <condition>-models.pt (state dicts and
 normalisation multipliers) to results/<system>/max_norm_<m>/seed_<s>; --merge reads
 every run and writes results/summary.json (validation MSE per seed, geometric mean,
@@ -53,6 +55,7 @@ from dafx22_fno.training import (  # noqa: E402
 WIDTHS = {"string": 16, "nonlinear_string": 32}
 HYPERPARAMETERS = Hyperparameters(lr=2e-4, max_lr=1e-3, weight_decay=1e-4, max_norm=1.0)
 NAMES = ("gru", "rnn", "ref")
+REF_MODES = 20  # modes1 of SpectralConv1d in FNO_Markov_1d
 LABELS = MODEL_LABELS
 
 
@@ -64,6 +67,33 @@ def build_models(size, seed, width):
         "rnn": FNO_RNN_1d(2, 2, size, depth=3, width=width),
         "ref": FNO_Markov_1d(2, 2, size, depth=3, width=width),
     }
+
+
+def with_ref_modes(ref, modes, seed):
+    """REF with `modes` rfft bins in each spectral layer, in place.
+
+    Bins that REF already has keep their weights. New bins are drawn as in
+    SpectralConv1d (scale * rand, complex), from a generator seeded with `seed`, so the
+    global random state and all other weights stay as build_models made them.
+    (Building REF with more modes would draw more random numbers and change all its
+    weights.)
+    """
+    max_modes = (ref.spatial_size + ref.padding) // 2 + 1
+    if not 1 <= modes <= max_modes:
+        raise ValueError(f"REF modes must be 1 to {max_modes}, not {modes}")
+    generator = torch.Generator().manual_seed(seed)
+    for layer in ref.fourier_conv_layers:
+        kept = layer.weights1.data[:, :, :modes]  # (in, out, modes, real/imaginary)
+        new = layer.scale * torch.rand(
+            layer.in_channels,
+            layer.out_channels,
+            modes - kept.shape[2],
+            dtype=torch.cfloat,
+            generator=generator,
+        )
+        layer.weights1 = torch.nn.Parameter(torch.cat([kept, torch.view_as_real(new)], dim=2))
+        layer.modes1 = modes
+    return ref
 
 
 def load_runs(results_dir):
@@ -147,6 +177,13 @@ def main():
         default=HYPERPARAMETERS.max_norm,
         help="gradient clipping threshold; inf disables clipping",
     )
+    parser.add_argument(
+        "--ref-modes",
+        type=int,
+        default=REF_MODES,
+        help=f"rfft bins of REF's spectral layers (default {REF_MODES}; at most the bins "
+        "of the padded grid); other values need --out-dir",
+    )
     parser.add_argument("--threads", type=int, default=None)
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
@@ -172,6 +209,8 @@ def main():
     if args.merge:
         merge(args.out_dir or HERE / "results")
         return
+    if args.ref_modes != REF_MODES and args.out_dir is None:
+        parser.error("--ref-modes other than the default needs --out-dir")
     data_path = args.data or Path(f"output/datasets/{args.system}-n_1024-seed_0.npy")
     out_dir = args.out_dir or (
         HERE / "results" / args.system / f"max_norm_{args.max_norm:g}" / f"seed_{args.seed}"
@@ -185,6 +224,7 @@ def main():
     x_train, y_train, x_val, y_val, norms = load_normalised(data_path)
     print(f"data: train {tuple(y_train.shape)}, validation {tuple(y_val.shape)}")
     models = build_models(x_train.shape[2], args.seed, WIDTHS[args.system])
+    with_ref_modes(models["ref"], args.ref_modes, args.seed)
     models = {n: m.to(args.device) for n, m in models.items()}
     log = train(
         models,
@@ -206,6 +246,7 @@ def main():
             "batch_size": args.batch_size,
             "seed": args.seed,
             "max_norm": args.max_norm,
+            "ref_modes": args.ref_modes,
         },
         "validation": validate(models, x_val, y_val, args.device),
         "log": to_lists(log),

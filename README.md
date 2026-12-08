@@ -40,6 +40,7 @@ The original scripts did not seed numpy, so their exact datasets cannot be regen
 ## Gradient clipping analysis
 
 `analysis/gradient_clipping/` compares joint and separate gradient clipping on the 1D strings, over seeds and clipping thresholds; see `analysis/gradient_clipping/README.md`.
+`analysis/ref_modes/` tests whether the 20 spectral bins of REF (34 on the padded string grid) explain the poor REF results on the 1D strings: it measures the data energy above bin 19 and retrains REF with all bins (`--ref-modes` of `clip_test_1d.py`).
 
 ## Results
 

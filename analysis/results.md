@@ -67,7 +67,18 @@ Observations:
 - During training, the model with the lowest loss has the largest gradient norm and sets the joint clipping scale: REF with the original layer (91% of the squared joint norm), FRNN with the full-spectrum layer (86%).
   The clipping scale is less than 0.1 from epoch 1000 to epoch 4000 with both layers.
 
-A full-scale control for the parameter count (original layer at width 11 and 12, full-spectrum layer at width 6) is in the queue (December 2026); see "Width control" in `spectral_truncation/report.md`.
+Width control for the parameter count (3 seeds per arm; REF stays at width 8), validation MSE over 33 steps:
+
+| Model | Original, width 8 (657k) | Original, width 11 (1.20M) | Original, width 12 (1.42M) | Full spectrum, width 6 (766k) | Full spectrum, width 8 (1.31M) |
+|---|---|---|---|---|---|
+| FGRU | 1.77e-01 | 1.62e-01 | 1.60e-01 | 5.57e-03 | 2.74e-03 |
+| FRNN | 1.68e-01 | 1.63e-01 | 1.52e-01 | 5.21e-04 | 3.09e-04 |
+
+- More parameters with the original layer close at most 2% of the log-gap to the full-spectrum layer at width 8; the full-spectrum layer at width 6 closes 83% (FGRU) and 92% (FRNN).
+  By the decision rule set before the runs, the parameter count does not explain the gain; the restored negative-$k_x$ half does.
+- The full-spectrum layer at width 6, with 17% more parameters than the original layer at width 8, decreases the error of FGRU by 32x and of FRNN by 320x.
+
+Details: "Width control" in `spectral_truncation/report.md`.
 
 Figures: `spectral_truncation/wave2d_sweep/validation.png`, `validation_vs_parameters.png`, `validation_per_step.png`, `training.png`.
 

@@ -44,7 +44,7 @@ The bins that REF has by default keep their initial weights, and the new bins co
 So all other initial weights are the same as in the reference runs.
 A value other than the default MUST be used with `--out-dir`, and the script refuses it without one.
 `../ref_modes/check_ref_modes.py` checks the initial weights (CPU, seconds).
-The runs with all bins (`../ref_modes/ref_modes_1d.sbatch`, one array task per system, separate clipping at 1, seed 0) write to `output/ref_modes/`; to summarise them:
+The runs with all bins (`../ref_modes/ref_modes_1d.sbatch`, separate clipping at 1; tasks 1–2: both strings, seed 0; tasks 3–4: tension-modulated string, seeds 1 and 2) write to `output/ref_modes/`; to summarise them:
 
 ```bash
 uv run python analysis/gradient_clipping/clip_test_1d.py --merge --out-dir output/ref_modes

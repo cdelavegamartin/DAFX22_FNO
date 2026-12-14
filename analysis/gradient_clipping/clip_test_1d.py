@@ -19,6 +19,8 @@ Usage (system: string or nonlinear_string):
 --ref-modes sets the number of rfft bins of REF's spectral layers (default 20, as
 e08b4b0; at most the bins of the padded grid); see with_ref_modes.
 --width sets the width of all three models (default: WIDTHS of the system).
+--init randn draws the FourierConv1d weights of FGRU and FRNN from a normal
+distribution, as at commit 10b0eb8 (default rand, as e08b4b0); see with_init.
 Each run writes <condition>.json and <condition>-models.pt (state dicts and
 normalisation multipliers) to results/<system>/max_norm_<m>/seed_<s>; --merge reads
 every run and writes results/summary.json (validation MSE per seed, geometric mean,
@@ -41,6 +43,7 @@ from dafx22_fno.datasets import load_normalised  # noqa: E402
 from dafx22_fno.modules.fno_gru import FNO_GRU_1d  # noqa: E402
 from dafx22_fno.modules.fno_ref import FNO_Markov_1d  # noqa: E402
 from dafx22_fno.modules.fno_rnn import FNO_RNN_1d  # noqa: E402
+from dafx22_fno.modules.layers import FourierConv1d  # noqa: E402
 from dafx22_fno.sweep_plots import MODEL_LABELS, plot_training, plot_validation  # noqa: E402
 from dafx22_fno.training import (  # noqa: E402
     CONDITIONS,
@@ -57,6 +60,7 @@ WIDTHS = {"string": 16, "nonlinear_string": 32}
 HYPERPARAMETERS = Hyperparameters(lr=2e-4, max_lr=1e-3, weight_decay=1e-4, max_norm=1.0)
 NAMES = ("gru", "rnn", "ref")
 REF_MODES = 20  # modes1 of SpectralConv1d in FNO_Markov_1d
+INITS = ("rand", "randn")  # FourierConv1d initialisation: e08b4b0, 10b0eb8
 LABELS = MODEL_LABELS
 
 
@@ -95,6 +99,33 @@ def with_ref_modes(ref, modes, seed):
         layer.weights1 = torch.nn.Parameter(torch.cat([kept, torch.view_as_real(new)], dim=2))
         layer.modes1 = modes
     return ref
+
+
+def with_init(models, init, seed):
+    """FGRU and FRNN with the FourierConv1d initialisation `init`, in place.
+
+    rand keeps the weights of build_models (e08b4b0). randn draws new weights and
+    biases of each FourierConv1d as at commit 10b0eb8 (same scales, torch.randn instead
+    of torch.rand), from a generator seeded with `seed`, so the global random state and
+    all other weights stay as build_models made them.
+    """
+    if init not in INITS:
+        raise ValueError(f"init must be one of {INITS}, not {init!r}")
+    if init == "rand":
+        return models
+    generator = torch.Generator().manual_seed(seed)
+    for name in ("gru", "rnn"):
+        for layer in models[name].modules():
+            if not isinstance(layer, FourierConv1d):
+                continue
+            c_in, c_out, size = layer.in_channels, layer.out_channels, layer.size
+            for param, shape, scale in (
+                (layer.weights, (c_in, c_out, size), 1 / (c_in * c_out)),
+                (layer.biases, (c_out, size), 1 / c_out),
+            ):
+                new = scale * torch.randn(*shape, dtype=torch.cfloat, generator=generator)
+                param.data.copy_(torch.view_as_real(new))
+    return models
 
 
 def load_runs(results_dir):
@@ -192,6 +223,13 @@ def main():
         help="width of FGRU, FRNN and REF (default: 16 for string, 32 for "
         "nonlinear_string, as e08b4b0); other values need --out-dir",
     )
+    parser.add_argument(
+        "--init",
+        choices=INITS,
+        default=INITS[0],
+        help="FourierConv1d initialisation of FGRU and FRNN: rand (default, e08b4b0) or "
+        "randn (10b0eb8); randn needs --out-dir",
+    )
     parser.add_argument("--threads", type=int, default=None)
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
@@ -222,6 +260,8 @@ def main():
     width = args.width or WIDTHS[args.system]
     if width != WIDTHS[args.system] and args.out_dir is None:
         parser.error("--width other than the default needs --out-dir")
+    if args.init != INITS[0] and args.out_dir is None:
+        parser.error("--init other than the default needs --out-dir")
     data_path = args.data or Path(f"output/datasets/{args.system}-n_1024-seed_0.npy")
     out_dir = args.out_dir or (
         HERE / "results" / args.system / f"max_norm_{args.max_norm:g}" / f"seed_{args.seed}"
@@ -236,6 +276,7 @@ def main():
     print(f"data: train {tuple(y_train.shape)}, validation {tuple(y_val.shape)}")
     models = build_models(x_train.shape[2], args.seed, width)
     with_ref_modes(models["ref"], args.ref_modes, args.seed)
+    with_init(models, args.init, args.seed)
     models = {n: m.to(args.device) for n, m in models.items()}
     log = train(
         models,
@@ -258,6 +299,7 @@ def main():
             "seed": args.seed,
             "max_norm": args.max_norm,
             "ref_modes": args.ref_modes,
+            "init": args.init,
         },
         "validation": validate(models, x_val, y_val, args.device),
         "log": to_lists(log),

@@ -1,0 +1,1 @@
+GRU validation MSE:0.16404815 || RNN validation MSE:0.15449324 || Ref validation MSE:0.00100555

@@ -59,6 +59,18 @@ The REF width test (`../ref_width/ref_width_1d.sbatch`, seed 0, separate clippin
 uv run python analysis/gradient_clipping/clip_test_1d.py --merge --out-dir output/ref_width/width_32/ref_modes_34
 ```
 
+`--init` sets the initialisation of the `FourierConv1d` layers of FGRU and FRNN.
+The default, `rand`, is that of commit `e08b4b0` and keeps all existing runs and their directories.
+`randn` draws the weights and biases from a normal distribution with the same scales, as at commit `10b0eb8` (12 April 2022), the only training difference of that commit from `e08b4b0`.
+The new values come from a separate random generator, seeded with `--seed`, so REF and all other initial weights are the same as in the reference runs.
+A value other than the default MUST be used with `--out-dir`, and the script refuses it without one.
+`../init_randn/check_init.py` checks the initial weights (CPU, seconds).
+The runs with `randn` (`../init_randn/init_randn_1d.sbatch`, linear string, joint clipping at 1, seeds 0–2) write to `output/init_randn/`; to summarise them:
+
+```bash
+uv run python analysis/gradient_clipping/clip_test_1d.py --merge --out-dir output/init_randn
+```
+
 ### SLURM
 
 `clip_sweep.sbatch` runs one array task per line of `sweep_runs.txt`, one GPU each.

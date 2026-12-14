@@ -154,6 +154,18 @@ So variation does not explain the gap on the linear string.
 With the other evidence (clipping, validation calculation, script history), no tested cause explains it; the `randn` initialisation of `10b0eb8` is the last configuration candidate and is running.
 Report: `dataset_effect/report.md`.
 
+### Pending runs (submitted 14 December 2026)
+
+These runs are on the Apocrita cluster.
+Their code and reports are on branches that are not merged.
+When the results of a run come in, its report replaces its line in this table.
+
+| Run | Branch | Results | Conclusion that it can change |
+|---|---|---|---|
+| REF with all 34 spectral bins on the 1D strings; seed 0 done, seeds 1 and 2 of the tension-modulated string running | `feat/ref-modes-1d`; preliminary report `analysis/ref_modes/report.md` | `output/ref_modes/` | With all bins, REF on the tension-modulated string improves from 0.569 to 0.117 (seed 0); on the linear string it does not change (0.493 to 0.483). The other seeds show if this gain is consistent. |
+| `10b0eb8` configuration of the linear string: `randn` initialisation of `FourierConv1d`, joint clipping at 1, 3 seeds | `feat/init-randn-1d` | `output/init_randn/` | The last configuration candidate for the gap on the linear string (see "Linear string: effect of the dataset"). |
+| REF width test: linear string at width 32 and tension-modulated string at width 16, each with 20 and 34 REF bins, seed 0 | `feat/ref-width-1d` (from `feat/ref-modes-1d`) | `output/ref_width/` | The cause of the REF result with all bins: the model width or the system. |
+
 ## Limitations
 
 - 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.

@@ -39,7 +39,6 @@ else
     TASK=${1:?give the task number (1-3) as the first argument}
     shift
 fi
-[[ "$TASK" =~ ^[1-3]$ ]] || { echo "ERROR: task must be 1 to 3, not $TASK"; exit 1; }
 SEED=$((TASK - 1))
 DATASET=output/datasets/string-n_1024-seed_0.npy
 [ -f "$DATASET" ] || { echo "ERROR: $DATASET is missing: run generate_dataset.py string, or link it"; exit 1; }

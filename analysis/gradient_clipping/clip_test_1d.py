@@ -109,8 +109,6 @@ def with_init(models, init, seed):
     of torch.rand), from a generator seeded with `seed`, so the global random state and
     all other weights stay as build_models made them.
     """
-    if init not in INITS:
-        raise ValueError(f"init must be one of {INITS}, not {init!r}")
     if init == "rand":
         return models
     generator = torch.Generator().manual_seed(seed)

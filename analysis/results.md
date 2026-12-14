@@ -21,6 +21,7 @@ The tables give the geometric mean over seeds 0–2 and, in brackets, the minimu
 - The best 1D results come from FGRU without clipping, or with a threshold of 100: 3.5e-2 on the string and 2.7e-3 on the tension-modulated string.
 - The absolute values do not agree with the paper.
   On the 2D wave with the original layer, FGRU and FRNN are about 10x worse and REF is about 20x worse than in the paper.
+  The 11 April 2022 configuration of the 2D wave and the variation of the data on the linear string do not explain this (see "Search for the configuration of the paper").
 
 ## Common set-up
 
@@ -120,10 +121,43 @@ Observations:
 
 Figures: `gradient_clipping/results/validation.png` and `gradient_clipping/results/<system>/clipping-max_norm_<m>.png`.
 
+## Search for the configuration of the paper (December 2026)
+
+These runs test whether another configuration, or variation, explains the absolute values of the paper (thesis issue cdelavegamartin/phd-thesis#95).
+
+### 2D wave with the 11 April 2022 configuration
+
+Commit `9e7d792` of `train_2d_wave.py`: width 16 for all models, square 40 x 40 grid, `randn` initialisation of `FourierConv2d`; one seed.
+
+| Model | Paper | Published code | 11 April | 11 April / paper |
+|---|---|---|---|---|
+| FGRU | 1.86e-2 | 1.77e-1 | 1.64e-1 | 8.8x |
+| FRNN | 1.54e-2 | 1.68e-1 | 1.54e-1 | 10.0x |
+| REF | 1.12e-4 | 2.42e-3 | 1.01e-3 | 9.0x |
+
+This configuration does not explain the values of the paper.
+FGRU and FRNN do not change; REF is 2.4x better, but still 9x worse than the paper.
+Report: `wave2d_0411/report.md`.
+
+### Linear string: effect of the dataset
+
+3 training seeds x 3 datasets, published configuration (joint clipping at 1).
+
+| Model | Paper | Best of 9 | Best / paper | Geometric mean of 9 / paper |
+|---|---|---|---|---|
+| FGRU | 7.79e-3 | 2.55e-2 | 3.3x | 8.1x |
+| FRNN | 1.43e-2 | 3.05e-2 | 2.1x | 4.5x |
+| REF | 0.350 | 0.564 | 1.6x | 1.7x |
+
+The dataset changes the MSE less than the training seed, and no FGRU run comes within 2x of the paper.
+So variation does not explain the gap on the linear string.
+With the other evidence (clipping, validation calculation, script history), no tested cause explains it; the `randn` initialisation of `10b0eb8` is the last configuration candidate and is running.
+Report: `dataset_effect/report.md`.
+
 ## Limitations
 
 - 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.
-- All runs use the dataset of seed 0; the sweep does not measure the effect of the data.
+- All sweep runs use the dataset of seed 0; `dataset_effect/report.md` measures the effect of the data on the linear string.
 - The validation set is the last 10% of the trajectories, which are all random initial conditions, as in the paper.
   The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.
 - The absolute values do not agree with the paper, so the comparison with the paper is valid only for the ranking of the models.

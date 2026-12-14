@@ -23,6 +23,8 @@ Investigation of [cdelavegamartin/phd-thesis#85](https://github.com/cdelavegamar
 - A reduced-scale retraining on the 2D wave equation of `train_2d_wave.py` (one seed, CPU) shows a large effect.
   With the full spectrum, FRNN validation MSE drops from 0.167 to 0.0112 (15x) within the training length and now beats REF (0.0363); FGRU drops from 0.328 to 0.133 (2.5x).
   Width-11 controls with the original layer and a similar parameter count (1.20M vs 1.31M) do not improve (FRNN 0.167, FGRU 0.276), so the gain comes from the restored quadrants, not from model size.
+- The full-scale width control (3 seeds per arm) confirms this: the original layer at width 11 and 12 closes at most 2% of the gap to the full-spectrum layer, and the full-spectrum layer at width 6 (766k parameters) closes 83% (FGRU) and 92% (FRNN).
+  The parameter count does not explain the gain; see "Width control".
 
 ## Code under test
 
@@ -225,10 +227,41 @@ For FGRU and FRNN, closure(X) = (log MSE(A) − log MSE(X)) / (log MSE(A) − lo
 - If closure(E) is more than 0.5, the full-spectrum layer does not need the extra parameters.
 - If both statements are true, the parameter count does not explain the gain.
 
-Status (7 December 2026): the 9 runs of arms C–E (lines 7–15 of `wave2d_sweep_runs.txt`, seeds 0–2) are in the Andrena queue.
-The results will be added here and to `../results.md`.
+#### Results (runs of 8 December 2026, collected 14 December 2026)
 
-What the possible results would tell us, for each of FGRU and FRNN:
+Validation MSE over 33 steps, geometric mean over seeds 0–2 [minimum, maximum]:
+
+| Model | A: original, width 8 | C: original, width 11 | D: original, width 12 | E: full spectrum, width 6 | B: full spectrum, width 8 |
+|---|---|---|---|---|---|
+| FGRU | 1.77e-01 [1.7e-01, 1.8e-01] | 1.62e-01 [1.6e-01, 1.6e-01] | 1.60e-01 [1.6e-01, 1.7e-01] | 5.57e-03 [3.6e-03, 1.1e-02] | 2.74e-03 [2.3e-03, 3.7e-03] |
+| FRNN | 1.68e-01 [1.7e-01, 1.7e-01] | 1.63e-01 [1.6e-01, 1.7e-01] | 1.52e-01 [1.5e-01, 1.5e-01] | 5.21e-04 [3.6e-04, 7.4e-04] | 3.09e-04 [2.1e-04, 5.7e-04] |
+| REF (width 8) | 2.42e-03 [1.8e-03, 3.1e-03] | 2.55e-03 [2.3e-03, 3.0e-03] | 3.13e-03 [2.9e-03, 3.3e-03] | 4.08e-03 [3.4e-03, 4.7e-03] | 2.74e-03 [2.0e-03, 4.0e-03] |
+
+Closure (decision rule above):
+
+| Arm | FGRU | FRNN |
+|---|---|---|
+| C: original, width 11 | 0.02 | 0.00 |
+| D: original, width 12 | 0.02 | 0.02 |
+| E: full spectrum, width 6 | 0.83 | 0.92 |
+
+Decision: for FGRU and for FRNN, closure(C) and closure(D) are less than 0.5 and closure(E) is more than 0.5.
+Thus the parameter count does not explain the gain of the full-spectrum layer; the restored negative-$k_x$ half does (first row of the table below).
+
+- With the original layer, 2.2x more parameters (width 12) decrease the error by only 10% (FGRU 1.77e-1 to 1.60e-1, FRNN 1.68e-1 to 1.52e-1).
+- With the full-spectrum layer at width 6, which has 17% more parameters than the original layer at width 8, the error is 32x (FGRU) and 320x (FRNN) less than with the original layer at width 8.
+- The full-spectrum layer gains from width 6 to width 8 (FGRU 2.0x, FRNN 1.7x), so the model size has an effect, but it is small compared with the effect of the layer.
+- The seed ranges of the original-layer arms do not overlap with the seed ranges of the full-spectrum arms for FGRU or FRNN.
+- REF is in the range 2.4e-3 to 4.1e-3 in all arms.
+  REF starts from other weights in arms C–E, and its clip scale changes with the other models, so the arms do not isolate one cause of these differences.
+- Joint clipping: the model with the lowest loss sets the clip scale in every arm, as at width 8.
+  REF has 92%, 87% and 84% of the squared joint gradient norm in arms A, C and D (mean over epochs and seeds); FRNN has 82% and 86% in arms E and B.
+  The mean clip scale is 0.17–0.19 with the original layer and 0.12–0.14 with the full-spectrum layer; the gradient is clipped in 90–92% of the epochs in all arms.
+  A wider FGRU or FRNN with the original layer does not change the clip scale that REF gets.
+
+Figure: `wave2d_sweep/validation_vs_parameters.png`.
+
+What each possible result would tell us, for each of FGRU and FRNN (written before the runs):
 
 | closure(C), closure(D) | closure(E) | Interpretation |
 |---|---|---|
@@ -265,6 +298,7 @@ REF sets the peak GPU memory in every arm: 30.1 GiB for one training batch, agai
 - The passband metric uses the zero-padded, non-periodic layer, so waves not on the padded DFT grid leak energy; the values are therefore not exactly 0 or 1.
 - The fix doubles the spectral parameters of `FourierConv2d`; the width-11 controls match the parameter count but also change the channel width, so they control for capacity only approximately.
   The full-scale width control adds the full-spectrum layer at width 6, which has approximately the parameter count of the original layer at width 8 and all wavenumbers.
+  The width control uses 3 seeds per arm and one dataset.
 - Side finding, not investigated: `WaveSolver2D` calls `trapz(xs, funX)`, which passes the grid as the integrand; `numpy.trapz` takes `(y, x)`.
 
 ## Reproduce

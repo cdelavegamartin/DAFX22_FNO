@@ -1,9 +1,10 @@
-# Results of the reproduction sweeps (November 2026)
+# Results of the reproduction sweeps (November and December 2026)
 
-This document combines the results of two sweeps that test the conclusions of Parker et al. (2022):
+This document combines the results of the runs that test the conclusions of Parker et al. (2022):
 
 - The 2D wave sweep (issue #2): FGRU, FRNN and REF with the original `FourierConv2d` and with `FourierConv2dFullSpectrum`, 3 seeds.
 - The 1D clipping sweep: joint and separate gradient clipping at 4 clipping thresholds on the linear and the tension-modulated string, 3 seeds.
+- The search for the configuration of the paper (December 2026): runs that test causes of the gap between our values and the paper, and of the failure of REF on the 1D strings.
 
 All values are validation MSE on normalised data.
 The tables give the geometric mean over seeds 0–2 and, in brackets, the minimum and the maximum.
@@ -16,12 +17,16 @@ The tables give the geometric mean over seeds 0–2 and, in brackets, the minimu
   This result is the same for all 3 seeds and at all 66 validation steps, which is 2x the training horizon.
 - On the 1D strings, joint clipping does not explain the poor results of REF.
   REF is 12x to 370x worse than FGRU at all clipping thresholds and in both conditions.
+- On the tension-modulated string, the main cause of the failure of REF is its spectral limit: `FNO_Markov_1d` keeps 20 of the 34 spatial frequency bins.
+  With all bins, REF improves 5.0x in all 3 seeds (0.560 to 0.113, separate clipping at 1).
+  On the linear string, neither all bins nor a larger width changes REF (about 0.5), and the cause of its failure there is not known.
 - Joint clipping at 1, as in the paper, scales the gradients of all models by 0.08 to 0.18 on average over the training.
   The model with the largest gradient sets this scale: FRNN on the 1D strings and on the full-spectrum 2D wave, REF on the original 2D wave.
 - The best 1D results come from FGRU without clipping, or with a threshold of 100: 3.5e-2 on the string and 2.7e-3 on the tension-modulated string.
 - The absolute values do not agree with the paper.
   On the 2D wave with the original layer, FGRU and FRNN are about 10x worse and REF is about 20x worse than in the paper.
-  The 11 April 2022 configuration of the 2D wave and the variation of the data on the linear string do not explain this (see "Search for the configuration of the paper").
+  The 11 April 2022 configuration of the 2D wave, the variation of the data on the linear string and the `randn` initialisation of `10b0eb8` do not explain this (see "Search for the configuration of the paper").
+  No configuration in the history of the scripts explains the gap on the linear string.
 
 ## Common set-up
 
@@ -201,18 +206,22 @@ Width test (seed 0): the linear string at width 32 and the tension-modulated str
 | Tension-modulated string | 16 | 0.630 | 0.198 |
 
 The width does not change the conclusion: the bins are the main factor on the tension-modulated string, and the cause of the failure on the linear string is elsewhere.
-At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
+At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than seed 0 at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
+Against the seed spread at width 16, only the FRNN improvement is probably real (see "Limitations").
 Report: `ref_modes/report.md`.
 
 ## Limitations
 
 - 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.
+- Some results of the configuration search have one seed: the 11 April 2022 configuration of the 2D wave, REF with all bins on the linear string, and the whole width test.
+  This includes FGRU and FRNN on the linear string at width 32 (separate clipping at 1), against seeds 0–2 at width 16 with the same clipping:
+  FGRU (1.31e-2) is just below the best width-16 seed (1.62e-2), and its seed spread at width 16 is 6.7x, so this result is inside the seed noise.
+  FRNN (2.84e-2) is 1.5x below the best width-16 seed (4.20e-2), and its seed spread is only 1.6x, so the improvement is probably real, but more seeds are necessary to measure its size.
 - All sweep runs use the dataset of seed 0; `dataset_effect/report.md` measures the effect of the data on the linear string.
 - The validation set is the last 10% of the trajectories, which are all random initial conditions, as in the paper.
   The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.
 - The absolute values do not agree with the paper, so the comparison with the paper is valid only for the ranking of the models.
   The original scripts did not seed numpy, so their datasets cannot be regenerated.
-- The full-spectrum 2D runs use about 35 GB of the 40 GB A100; each log has one CUDA out-of-memory warning at the first epoch, after which PyTorch freed its cache and the run continued.
 
 ## Data and reproducibility
 

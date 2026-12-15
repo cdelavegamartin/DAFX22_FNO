@@ -48,6 +48,7 @@ Reference: the runs of the clipping sweep with the same seed and `--condition se
 
 Job: `ref_modes_1d.sbatch`, tasks 1–2 (seed 0, both strings), Andrena, one A100 each, submitted 8 December 2026.
 Tasks 3–4 (tension-modulated string, seeds 1 and 2) were submitted on 14 December 2026.
+Summary: `results/summary.json` and `results/validation.png`.
 
 ## Results
 
@@ -104,6 +105,7 @@ So the result above can depend on the width as well as on the system.
 These runs swap the widths: the linear string at width 32 and the tension-modulated string at width 16, each with 20 and 34 REF bins.
 Configuration as above (separate clipping at 1, seed 0, dataset seed 0) with `--width`, which sets the width of all three models.
 Job: `../ref_width/ref_width_1d.sbatch` (4 tasks), Andrena, submitted 14 December 2026.
+Summaries: `../ref_width/results/width_<w>/ref_modes_<m>/summary.json` and `validation.png`.
 
 Validation MSE of REF (training MSE at the last epoch in brackets):
 
@@ -128,8 +130,13 @@ FGRU and FRNN at the swapped widths (validation MSE; no reference run at these w
 | Tension-modulated string | 16 | 6.88e-3 | 5.97e-2 |
 | Tension-modulated string | 32 (published) | 8.67e-3 | 2.98e-2 |
 
-At width 32, FGRU on the linear string is 3.9x better than at width 16, and 1.7x above the paper (7.79e-3); FRNN is 1.5x better, and 2.0x above the paper (1.43e-2).
-This is with separate clipping, and `train_1d_string.py` uses width 16 in all commits, so it is not the configuration of the paper; but the width is a large effect on the linear string, and one seed does not show its spread.
+At width 32, FGRU on the linear string is 3.9x better than seed 0 at width 16, and 1.7x above the paper (7.79e-3); FRNN is 1.5x better, and 2.0x above the paper (1.43e-2).
+The clipping-sweep runs with separate clipping at 1 give the seed spread at width 16 (seeds 0–2, `../gradient_clipping/results/summary.json`):
+
+- FGRU: 1.62e-2 to 1.09e-1 (6.7x). The width-32 run (1.31e-2) is just below the best seed, so this result is inside the seed noise.
+- FRNN: 4.20e-2 to 6.76e-2 (1.6x). The width-32 run (2.84e-2) is 1.5x below the best seed, so the improvement is probably real, but more seeds are necessary to measure its size.
+
+`train_1d_string.py` uses width 16 in all commits, so width 32 is not the configuration of the paper.
 
 ## How to reproduce
 

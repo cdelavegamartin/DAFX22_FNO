@@ -48,6 +48,7 @@ Reference: the runs of the clipping sweep with the same seed and `--condition se
 
 Job: `ref_modes_1d.sbatch`, tasks 1–2 (seed 0, both strings), Andrena, one A100 each, submitted 8 December 2026.
 Tasks 3–4 (tension-modulated string, seeds 1 and 2) were submitted on 14 December 2026.
+Summary: `results/summary.json` and `results/validation.png`.
 
 ## Results
 
@@ -104,6 +105,7 @@ So the result above can depend on the width as well as on the system.
 These runs swap the widths: the linear string at width 32 and the tension-modulated string at width 16, each with 20 and 34 REF bins.
 Configuration as above (separate clipping at 1, seed 0, dataset seed 0) with `--width`, which sets the width of all three models.
 Job: `../ref_width/ref_width_1d.sbatch` (4 tasks), Andrena, submitted 14 December 2026.
+Summaries: `../ref_width/results/width_<w>/ref_modes_<m>/summary.json` and `validation.png`.
 
 Validation MSE of REF (training MSE at the last epoch in brackets):
 

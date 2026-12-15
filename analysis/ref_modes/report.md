@@ -2,16 +2,15 @@
 
 Part of the search for the configuration that made the MSE values of Parker et al. (2022) (thesis issue cdelavegamartin/phd-thesis#95).
 
-**Preliminary: one seed (seed 0).**
-Seeds 1 and 2 of the tension-modulated string are running (submitted 14 December 2026); the conclusion waits for them.
+Seeds 0–2 on the tension-modulated string, seed 0 on the linear string.
 
 ## Summary
 
-- On the tension-modulated string, REF with all 34 bins has a validation MSE of 0.117, against 0.569 with the 20 bins of the published model (4.9x better).
-  If seeds 1 and 2 agree, the spectral limit of REF is the main cause of its failure on this system.
+- On the tension-modulated string, REF with all 34 bins has a validation MSE of 0.113 (geometric mean of seeds 0–2), against 0.560 with the 20 bins of the published model (5.0x better).
+  The gain is 4.8x to 5.2x in each seed, so the spectral limit of REF is the main cause of its failure on this system.
 - On the linear string, all bins have no effect (0.483 against 0.493).
   There, the cause of REF's failure is elsewhere.
-- FGRU and FRNN give the values of the reference run to 3 digits, so the runs are the same as the reference except for REF's bins.
+- FGRU and FRNN give the values of the reference runs to 3 digits in all seeds, so the runs are the same as the reference except for REF's bins.
 
 ## Question
 
@@ -49,9 +48,9 @@ Reference: the runs of the clipping sweep with the same seed and `--condition se
 Job: `ref_modes_1d.sbatch`, tasks 1–2 (seed 0, both strings), Andrena, one A100 each, submitted 8 December 2026.
 Tasks 3–4 (tension-modulated string, seeds 1 and 2) were submitted on 14 December 2026.
 
-## Results (seed 0)
+## Results
 
-Validation MSE:
+Validation MSE, seed 0:
 
 | System | Model | Reference (20 bins) | All 34 bins |
 |---|---|---|---|
@@ -71,22 +70,31 @@ Training MSE of REF at the last epoch:
 
 The training MSE of the seed-0 reference runs is not in this checkout; the values of seeds 1 and 2 show its level.
 
+Tension-modulated string, all seeds (validation MSE; training MSE of REF at the last epoch):
+
+| Seed | FGRU, 20 / 34 bins | FRNN, 20 / 34 bins | REF, 20 bins | REF, 34 bins | Gain of REF | REF training, 20 / 34 bins |
+|---|---|---|---|---|---|---|
+| 0 | 8.67e-3 / 8.67e-3 | 2.98e-2 / 2.98e-2 | 0.569 | 0.117 | 4.9x | — / 0.089 |
+| 1 | 3.29e-3 / 3.29e-3 | 3.10e-2 / 3.10e-2 | 0.588 | 0.122 | 4.8x | 0.286 / 0.079 |
+| 2 | 2.46e-3 / 2.46e-3 | 3.10e-2 / 3.10e-2 | 0.524 | 0.101 | 5.2x | 0.256 / 0.098 |
+| Geometric mean | | | 0.560 | 0.113 | 5.0x | |
+
 ## Discussion
 
-- Tension-modulated string: the validation MSE falls 4.9x, well below the limit of 0.2 that the plan set for a large effect, and below the floor of about 0.24 that the pre-check gives for a REF that cannot carry bins 20–33.
-  The training MSE falls too (about 0.27 to 0.089), and the gap between training and validation becomes small (0.089 against 0.117).
-  So, with one seed, the limit is the main cause of the failure of REF on this system.
-  REF is still worse than FGRU (8.67e-3) and FRNN (2.98e-2).
+- Tension-modulated string: the validation MSE falls 5.0x (4.8x to 5.2x in each seed), well below the limit of 0.2 that the plan set for a large effect, and below the floor of about 0.24 that the pre-check gives for a REF that cannot carry bins 20–33.
+  The training MSE falls too (about 0.27 to 0.08–0.10), and the gap between training and validation becomes small (for example 0.089 against 0.117 in seed 0).
+  So the limit is the main cause of the failure of REF on this system.
+  REF is still worse than FGRU (2.5e-3 to 8.7e-3) and FRNN (about 3.0e-2).
   The paper gives 1.06 for REF on this system.
 - Linear string: neither the validation MSE nor the gap between training (0.203) and validation (0.483) changes much.
   This agrees with the pre-check: the energy above bin 19 can explain at most a small part (a floor of about 0.08) of REF's error.
   A possible cause is the shift between training and validation: half of the training trajectories are plucks, which have almost no energy above bin 19, and the validation set has only random initial conditions.
   This report does not test it.
 
-## Conclusion (preliminary)
+## Conclusion
 
-With one seed: the spectral limit of `FNO_Markov_1d` (20 of 34 bins) is the main cause of the failure of REF on the tension-modulated string, and not a cause on the linear string.
-Seeds 1 and 2 of the tension-modulated string will show whether the 4.9x improvement holds; the reference values of those seeds (20 bins) are 0.588 and 0.524.
+The spectral limit of `FNO_Markov_1d` (20 of 34 bins) is the main cause of the failure of REF on the tension-modulated string: with all bins, REF improves 5.0x in all three seeds.
+It is not a cause on the linear string (one seed).
 
 ## How to reproduce
 

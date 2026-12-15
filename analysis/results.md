@@ -222,7 +222,6 @@ Report: `ref_modes/report.md`.
   The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.
 - The absolute values do not agree with the paper, so the comparison with the paper is valid only for the ranking of the models.
   The original scripts did not seed numpy, so their datasets cannot be regenerated.
-- The full-spectrum 2D runs use about 35 GB of the 40 GB A100; each log has one CUDA out-of-memory warning at the first epoch, after which PyTorch freed its cache and the run continued.
 
 ## Data and reproducibility
 

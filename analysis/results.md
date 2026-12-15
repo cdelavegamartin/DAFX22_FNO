@@ -178,6 +178,16 @@ REF with all 34 bins (`--ref-modes 34`), separate clipping at 1; seeds 0–2 on 
 The spectral limit is the main cause of the failure of REF on the tension-modulated string, and not a cause on the linear string.
 This is not a configuration of the paper: the published model has 20 bins.
 FGRU and FRNN give the values of the reference runs to 3 digits.
+
+Width test (seed 0): the linear string at width 32 and the tension-modulated string at width 16 (the published widths are 16 and 32).
+
+| System | Width | REF, 20 bins | REF, 34 bins |
+|---|---|---|---|
+| Linear string | 32 | 0.547 | 0.553 |
+| Tension-modulated string | 16 | 0.630 | 0.198 |
+
+The width does not change the conclusion: the bins are the main factor on the tension-modulated string, and the cause of the failure on the linear string is elsewhere.
+At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
 Report: `ref_modes/report.md`.
 
 ### Pending runs (submitted 14 December 2026)
@@ -189,7 +199,6 @@ When the results of a run come in, its report replaces its line in this table.
 | Run | Branch | Results | Conclusion that it can change |
 |---|---|---|---|
 | `10b0eb8` configuration of the linear string: `randn` initialisation of `FourierConv1d`, joint clipping at 1, 3 seeds | `feat/init-randn-1d` | `output/init_randn/` | The last configuration candidate for the gap on the linear string (see "Linear string: effect of the dataset"). |
-| REF width test: linear string at width 32 and tension-modulated string at width 16, each with 20 and 34 REF bins, seed 0 | `feat/ref-width-1d` (from `feat/ref-modes-1d`) | `output/ref_width/` | The cause of the REF result with all bins: the model width or the system. |
 
 ## Limitations
 

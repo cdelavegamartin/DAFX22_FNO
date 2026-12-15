@@ -206,14 +206,17 @@ Width test (seed 0): the linear string at width 32 and the tension-modulated str
 | Tension-modulated string | 16 | 0.630 | 0.198 |
 
 The width does not change the conclusion: the bins are the main factor on the tension-modulated string, and the cause of the failure on the linear string is elsewhere.
-At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
+At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than seed 0 at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
+Against the seed spread at width 16, only the FRNN improvement is probably real (see "Limitations").
 Report: `ref_modes/report.md`.
 
 ## Limitations
 
 - 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.
 - Some results of the configuration search have one seed: the 11 April 2022 configuration of the 2D wave, REF with all bins on the linear string, and the whole width test.
-  This includes the improvement of FGRU and FRNN on the linear string at width 32 (3.9x and 1.5x); the seed spread of FGRU (up to 5x) is larger than this effect, so it needs more seeds before any conclusion.
+  This includes FGRU and FRNN on the linear string at width 32 (separate clipping at 1), against seeds 0–2 at width 16 with the same clipping:
+  FGRU (1.31e-2) is just below the best width-16 seed (1.62e-2), and its seed spread at width 16 is 6.7x, so this result is inside the seed noise.
+  FRNN (2.84e-2) is 1.5x below the best width-16 seed (4.20e-2), and its seed spread is only 1.6x, so the improvement is probably real, but more seeds are necessary to measure its size.
 - All sweep runs use the dataset of seed 0; `dataset_effect/report.md` measures the effect of the data on the linear string.
 - The validation set is the last 10% of the trajectories, which are all random initial conditions, as in the paper.
   The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.

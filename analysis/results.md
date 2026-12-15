@@ -162,8 +162,22 @@ Report: `wave2d_0411/report.md`.
 
 The dataset changes the MSE less than the training seed, and no FGRU run comes within 2x of the paper.
 So variation does not explain the gap on the linear string.
-With the other evidence (clipping, validation calculation, script history), no tested cause explains it; the `randn` initialisation of `10b0eb8` is the last configuration candidate and is running.
+With the other evidence (clipping, validation calculation, script history), no tested cause explains it; the `randn` initialisation of `10b0eb8`, the last configuration candidate, does not explain it either (see below).
 Report: `dataset_effect/report.md`.
+
+### Linear string with the `randn` initialisation of `10b0eb8`
+
+`10b0eb8` is the only earlier version of `train_1d_string.py` with the published training settings; it draws the `FourierConv1d` weights of FGRU and FRNN with `torch.randn`.
+Joint clipping at 1, dataset 0, seeds 0–2 (geometric mean).
+
+| Model | Paper | Published (`rand`) | `randn` | `randn` / paper |
+|---|---|---|---|---|
+| FGRU | 7.79e-3 | 5.61e-2 | 1.19e-1 | 15x |
+| FRNN | 1.43e-2 | 6.13e-2 | 3.55e-2 | 2.5x |
+
+`randn` makes FGRU about 2x worse in all seeds and FRNN 1.7x better, but FRNN stays 2.5x above the paper (best seed 1.9x).
+So `10b0eb8` is not the configuration of the paper, and no configuration in the scripts explains the gap on the linear string.
+Report: `init_randn/report.md`.
 
 ### REF with all spectral bins on the 1D strings
 
@@ -189,16 +203,6 @@ Width test (seed 0): the linear string at width 32 and the tension-modulated str
 The width does not change the conclusion: the bins are the main factor on the tension-modulated string, and the cause of the failure on the linear string is elsewhere.
 At width 32, FGRU and FRNN on the linear string are 3.9x and 1.5x better than at width 16 (1.31e-2 and 2.84e-2; 1.7x and 2.0x above the paper), with separate clipping and one seed; the published script uses width 16.
 Report: `ref_modes/report.md`.
-
-### Pending runs (submitted 14 December 2026)
-
-These runs are on the Apocrita cluster.
-Their code and reports are on branches that are not merged.
-When the results of a run come in, its report replaces its line in this table.
-
-| Run | Branch | Results | Conclusion that it can change |
-|---|---|---|---|
-| `10b0eb8` configuration of the linear string: `randn` initialisation of `FourierConv1d`, joint clipping at 1, 3 seeds | `feat/init-randn-1d` | `output/init_randn/` | The last configuration candidate for the gap on the linear string (see "Linear string: effect of the dataset"). |
 
 ## Limitations
 

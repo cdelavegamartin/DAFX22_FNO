@@ -1,9 +1,10 @@
-# Results of the reproduction sweeps (November 2026)
+# Results of the reproduction sweeps (November and December 2026)
 
-This document combines the results of two sweeps that test the conclusions of Parker et al. (2022):
+This document combines the results of the runs that test the conclusions of Parker et al. (2022):
 
 - The 2D wave sweep (issue #2): FGRU, FRNN and REF with the original `FourierConv2d` and with `FourierConv2dFullSpectrum`, 3 seeds.
 - The 1D clipping sweep: joint and separate gradient clipping at 4 clipping thresholds on the linear and the tension-modulated string, 3 seeds.
+- The search for the configuration of the paper (December 2026): runs that test causes of the gap between our values and the paper, and of the failure of REF on the 1D strings.
 
 All values are validation MSE on normalised data.
 The tables give the geometric mean over seeds 0–2 and, in brackets, the minimum and the maximum.
@@ -16,12 +17,16 @@ The tables give the geometric mean over seeds 0–2 and, in brackets, the minimu
   This result is the same for all 3 seeds and at all 66 validation steps, which is 2x the training horizon.
 - On the 1D strings, joint clipping does not explain the poor results of REF.
   REF is 12x to 370x worse than FGRU at all clipping thresholds and in both conditions.
+- On the tension-modulated string, the main cause of the failure of REF is its spectral limit: `FNO_Markov_1d` keeps 20 of the 34 spatial frequency bins.
+  With all bins, REF improves 5.0x in all 3 seeds (0.560 to 0.113, separate clipping at 1).
+  On the linear string, neither all bins nor a larger width changes REF (about 0.5), and the cause of its failure there is not known.
 - Joint clipping at 1, as in the paper, scales the gradients of all models by 0.08 to 0.18 on average over the training.
   The model with the largest gradient sets this scale: FRNN on the 1D strings and on the full-spectrum 2D wave, REF on the original 2D wave.
 - The best 1D results come from FGRU without clipping, or with a threshold of 100: 3.5e-2 on the string and 2.7e-3 on the tension-modulated string.
 - The absolute values do not agree with the paper.
   On the 2D wave with the original layer, FGRU and FRNN are about 10x worse and REF is about 20x worse than in the paper.
-  The 11 April 2022 configuration of the 2D wave and the variation of the data on the linear string do not explain this (see "Search for the configuration of the paper").
+  The 11 April 2022 configuration of the 2D wave, the variation of the data on the linear string and the `randn` initialisation of `10b0eb8` do not explain this (see "Search for the configuration of the paper").
+  No configuration in the history of the scripts explains the gap on the linear string.
 
 ## Common set-up
 

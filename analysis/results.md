@@ -212,6 +212,8 @@ Report: `ref_modes/report.md`.
 ## Limitations
 
 - 3 seeds give a coarse estimate of the spread; on the 1D strings, one seed in three can change a geometric mean by 2x.
+- Some results of the configuration search have one seed: the 11 April 2022 configuration of the 2D wave, REF with all bins on the linear string, and the whole width test.
+  This includes the improvement of FGRU and FRNN on the linear string at width 32 (3.9x and 1.5x); the seed spread of FGRU (up to 5x) is larger than this effect, so it needs more seeds before any conclusion.
 - All sweep runs use the dataset of seed 0; `dataset_effect/report.md` measures the effect of the data on the linear string.
 - The validation set is the last 10% of the trajectories, which are all random initial conditions, as in the paper.
   The validation MSE does not include plucks or impulses, and it can be lower than the training MSE.

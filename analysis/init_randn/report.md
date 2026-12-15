@@ -63,7 +63,7 @@ Comparison with the paper:
 - The paper has FGRU better than FRNN (7.79e-3 against 1.43e-2); with `randn`, FGRU is 3.4x worse than FRNN.
   So `randn` does not give the ranking of the paper either.
 - On the 2D wave, the 11 April configuration (also with `randn`) did not improve FGRU or FRNN (`../wave2d_0411/report.md`).
-- REF changes by at most 9% per seed, through the joint clip.
+- REF changes by at most 8% per seed, through the joint clip.
 
 ## Conclusion
 

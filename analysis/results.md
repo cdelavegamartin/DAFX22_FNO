@@ -165,6 +165,21 @@ So variation does not explain the gap on the linear string.
 With the other evidence (clipping, validation calculation, script history), no tested cause explains it; the `randn` initialisation of `10b0eb8` is the last configuration candidate and is running.
 Report: `dataset_effect/report.md`.
 
+### REF with all spectral bins on the 1D strings
+
+`FNO_Markov_1d` keeps 20 of the 34 `rfft` bins of the padded string grid.
+REF with all 34 bins (`--ref-modes 34`), separate clipping at 1; seeds 0–2 on the tension-modulated string, seed 0 on the linear string.
+
+| System | REF, 20 bins | REF, 34 bins | Gain |
+|---|---|---|---|
+| Linear string (seed 0) | 0.493 | 0.483 | 1.0x |
+| Tension-modulated string (geometric mean of seeds 0–2) | 0.560 | 0.113 | 5.0x (4.8x to 5.2x per seed) |
+
+The spectral limit is the main cause of the failure of REF on the tension-modulated string, and not a cause on the linear string.
+This is not a configuration of the paper: the published model has 20 bins.
+FGRU and FRNN give the values of the reference runs to 3 digits.
+Report: `ref_modes/report.md`.
+
 ### Pending runs (submitted 14 December 2026)
 
 These runs are on the Apocrita cluster.
@@ -173,7 +188,6 @@ When the results of a run come in, its report replaces its line in this table.
 
 | Run | Branch | Results | Conclusion that it can change |
 |---|---|---|---|
-| REF with all 34 spectral bins on the 1D strings; seed 0 done, seeds 1 and 2 of the tension-modulated string running | `feat/ref-modes-1d`; preliminary report `analysis/ref_modes/report.md` | `output/ref_modes/` | With all bins, REF on the tension-modulated string improves from 0.569 to 0.117 (seed 0); on the linear string it does not change (0.493 to 0.483). The other seeds show if this gain is consistent. |
 | `10b0eb8` configuration of the linear string: `randn` initialisation of `FourierConv1d`, joint clipping at 1, 3 seeds | `feat/init-randn-1d` | `output/init_randn/` | The last configuration candidate for the gap on the linear string (see "Linear string: effect of the dataset"). |
 | REF width test: linear string at width 32 and tension-modulated string at width 16, each with 20 and 34 REF bins, seed 0 | `feat/ref-width-1d` (from `feat/ref-modes-1d`) | `output/ref_width/` | The cause of the REF result with all bins: the model width or the system. |
 

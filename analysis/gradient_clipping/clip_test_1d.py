@@ -18,6 +18,7 @@ Usage (system: string or nonlinear_string):
   uv run python analysis/gradient_clipping/clip_test_1d.py --merge
 --ref-modes sets the number of rfft bins of REF's spectral layers (default 20, as
 e08b4b0; at most the bins of the padded grid); see with_ref_modes.
+--width sets the width of all three models (default: WIDTHS of the system).
 Each run writes <condition>.json and <condition>-models.pt (state dicts and
 normalisation multipliers) to results/<system>/max_norm_<m>/seed_<s>; --merge reads
 every run and writes results/summary.json (validation MSE per seed, geometric mean,
@@ -184,6 +185,13 @@ def main():
         help=f"rfft bins of REF's spectral layers (default {REF_MODES}; at most the bins "
         "of the padded grid); other values need --out-dir",
     )
+    parser.add_argument(
+        "--width",
+        type=int,
+        default=None,
+        help="width of FGRU, FRNN and REF (default: 16 for string, 32 for "
+        "nonlinear_string, as e08b4b0); other values need --out-dir",
+    )
     parser.add_argument("--threads", type=int, default=None)
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
@@ -211,6 +219,9 @@ def main():
         return
     if args.ref_modes != REF_MODES and args.out_dir is None:
         parser.error("--ref-modes other than the default needs --out-dir")
+    width = args.width or WIDTHS[args.system]
+    if width != WIDTHS[args.system] and args.out_dir is None:
+        parser.error("--width other than the default needs --out-dir")
     data_path = args.data or Path(f"output/datasets/{args.system}-n_1024-seed_0.npy")
     out_dir = args.out_dir or (
         HERE / "results" / args.system / f"max_norm_{args.max_norm:g}" / f"seed_{args.seed}"
@@ -223,7 +234,7 @@ def main():
 
     x_train, y_train, x_val, y_val, norms = load_normalised(data_path)
     print(f"data: train {tuple(y_train.shape)}, validation {tuple(y_val.shape)}")
-    models = build_models(x_train.shape[2], args.seed, WIDTHS[args.system])
+    models = build_models(x_train.shape[2], args.seed, width)
     with_ref_modes(models["ref"], args.ref_modes, args.seed)
     models = {n: m.to(args.device) for n, m in models.items()}
     log = train(
@@ -241,7 +252,7 @@ def main():
             "system": args.system,
             "condition": args.condition,
             "data": str(data_path),
-            "width": WIDTHS[args.system],
+            "width": width,
             "epochs": args.epochs,
             "batch_size": args.batch_size,
             "seed": args.seed,

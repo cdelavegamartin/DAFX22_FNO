@@ -50,6 +50,15 @@ The runs with all bins (`../ref_modes/ref_modes_1d.sbatch`, separate clipping at
 uv run python analysis/gradient_clipping/clip_test_1d.py --merge --out-dir output/ref_modes
 ```
 
+`--width` sets the width of all three models.
+The default is the width of the published script of the system: 16 for `string` and 32 for `nonlinear_string`.
+A value other than the default MUST be used with `--out-dir`, and the script refuses it without one.
+The REF width test (`../ref_width/ref_width_1d.sbatch`, seed 0, separate clipping at 1; tasks 1–2: linear string at width 32 with 20 and 34 bins; tasks 3–4: tension-modulated string at width 16 with 20 and 34 bins) writes to `output/ref_width/width_<w>/ref_modes_<m>/`; to summarise one of them:
+
+```bash
+uv run python analysis/gradient_clipping/clip_test_1d.py --merge --out-dir output/ref_width/width_32/ref_modes_34
+```
+
 ### SLURM
 
 `clip_sweep.sbatch` runs one array task per line of `sweep_runs.txt`, one GPU each.
